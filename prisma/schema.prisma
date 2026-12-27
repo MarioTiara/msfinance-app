@@ -1,0 +1,612 @@
+// ============================================================================
+// MSFinance — Prisma Database Schema (PostgreSQL / Supabase)
+// Architecture: Multi-Tenant Household Workspace (Pragmatic DDD)
+// Money Precision: Decimal(18, 2) — NEVER Float
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum AccountType {
+  BANK
+  EWALLET
+  CASH
+  POCKET
+  CREDIT_CARD
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum IncomeClass {
+  ACTIVE
+  PASSIVE
+}
+
+enum TransactionType {
+     INCOME
+     EXPENSE
+     SAVING
+     TRANSFER
+     ADJUSTMENT
+     INVEST
+     DEBT_PAYMENT
+}
+
+enum LoanType {
+  BANK_LOAN
+  CREDIT_CARD
+  OTHER
+}
+
+enum LoanPaymentScheme {
+  FIXED
+  CC_FULL
+  CC_INSTALLMENT
+}
+
+enum LoanStatus {
+  ACTIVE
+  PAID_OFF
+}
+
+enum InstallmentStatus {
+  UNPAID
+  PAID
+}
+
+enum InvestmentInstrumentType {
+  STOCK
+  REKSADANA
+  GOLD_DIGITAL
+  DEPOSITO
+  BOND
+  OTHER
+}
+
+enum InvestmentAction {
+  BUY
+  SELL
+}
+
+enum PhysicalAssetType {
+  VEHICLE
+  PROPERTY
+  LAND
+  ELECTRONICS
+  PHYSICAL_GOLD
+  OTHER
+}
+
+enum FundingType {
+  CASH
+  REKSADANA
+  GOLD
+  STOCK
+  MIXED
+}
+
+enum TargetStatus {
+  IN_PROGRESS
+  ACHIEVED
+  ARCHIVED
+}
+
+enum EventBudgetStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum RecurringFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum NotificationType {
+  OVER_BUDGET
+  BUDGET_WARNING
+  BILL_DUE
+  WEEKLY_DIGEST
+  RECURRING_REMINDER
+}
+
+// ============================================================================
+// 1. IDENTITY & ACCESS CONTEXT (Multi-Tenant Boundary)
+// ============================================================================
+
+model Household {
+  id           String   @id @default(cuid())
+  name         String
+  baseCurrency String   @default("IDR") @map("base_currency")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  members           HouseholdMember[]
+  memberPermissions MemberPermission[]
+  accounts          Account[]
+  categories        Category[]
+  monthlyBudgets    MonthlyBudget[]
+  budgetItems       MonthlyBudgetItem[]
+  budgetEstimators  BudgetEstimator[]
+  transactions      Transaction[]
+  loans             Loan[]
+  loanInstallments  LoanInstallment[]
+  investments       Investment[]
+  assetMarketValues AssetMarketValue[]
+  physicalAssets    PhysicalAsset[]
+  financialTargets  FinancialTarget[]
+  eventBudgets      EventBudget[]
+  eventBudgetItems  EventBudgetItem[]
+  recurringRules    RecurringRule[]
+  notifications     Notification[]
+
+  @@map("households")
+}
+
+model HouseholdMember {
+  id           String     @id @default(cuid())
+  householdId  String     @map("household_id")
+  authUserId   String?    @unique @map("auth_user_id") // External Auth / Supabase Auth UUID
+  email        String     @unique
+  name         String
+  passwordHash String?    @map("password_hash")
+  role         MemberRole @default(MEMBER)
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  household      Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  permission     MemberPermission?
+  ownedAccounts  Account[]         @relation("AccountOwner")
+  transactions   Transaction[]     @relation("TransactionMember")
+  recurringRules RecurringRule[]
+  notifications  Notification[]
+
+  @@index([householdId])
+  @@map("household_members")
+}
+
+model MemberPermission {
+  id               String   @id @default(cuid())
+  householdId      String   @map("household_id")
+  memberId         String   @unique @map("member_id")
+  allowedMenus     Json     @default("[]") @map("allowed_menus")      // e.g., ["dashboard", "transactions", "budgets"]
+  visibleMemberIds Json     @default("[]") @map("visible_member_ids") // Member IDs whose transactions this member can view
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  household Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  member    HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+  @@map("member_permissions")
+}
+
+// ============================================================================
+// 2. MASTER DATA & BUDGETING CONTEXT (Auto-Carryover & Soft Archive)
+// ============================================================================
+
+model Account {
+  id              String      @id @default(cuid())
+  householdId     String      @map("household_id")
+  ownerMemberId   String?     @map("owner_member_id")
+  name            String
+  type            AccountType
+  isShared        Boolean     @default(true) @map("is_shared")
+  isEmergencyFund Boolean     @default(false) @map("is_emergency_fund")
+  balance         Decimal     @default(0) @db.Decimal(18, 2)
+  creditLimit     Decimal?    @map("credit_limit") @db.Decimal(18, 2)
+  availableLimit  Decimal?    @map("available_limit") @db.Decimal(18, 2)
+  isActive        Boolean     @default(true) @map("is_active")
+  archivedAt      DateTime?   @map("archived_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  household          Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  ownerMember        HouseholdMember? @relation("AccountOwner", fields: [ownerMemberId], references: [id], onDelete: SetNull)
+  sourceTransactions Transaction[]    @relation("TransactionSourceAccount")
+  destTransactions   Transaction[]    @relation("TransactionDestAccount")
+  loans              Loan[]
+  sourceRecurring    RecurringRule[]  @relation("RecurringSourceAccount")
+  destRecurring      RecurringRule[]  @relation("RecurringDestAccount")
+
+  @@index([householdId])
+  @@index([householdId, isActive])
+  @@map("accounts")
+}
+
+model Category {
+  id            String       @id @default(cuid())
+  householdId   String       @map("household_id")
+  type          CategoryType
+  incomeClass   IncomeClass? @map("income_class") // Required when type == INCOME
+  parentId      String?      @map("parent_id")    // Null = Main Category, Set = Sub-Category
+  name          String
+  description   String?
+  isSinkingFund Boolean      @default(false) @map("is_sinking_fund")
+  isActive      Boolean      @default(true) @map("is_active") // Soft Archive: false hides from dropdowns, preserves history
+  archivedAt    DateTime?    @map("archived_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  household        Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  parent           Category?           @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children         Category[]          @relation("CategoryHierarchy")
+  budgetItems      MonthlyBudgetItem[]
+  budgetEstimators BudgetEstimator[]
+  transactions     Transaction[]
+  loans            Loan[]
+  recurringRules   RecurringRule[]
+
+  @@index([householdId])
+  @@index([householdId, type, isActive])
+  @@map("categories")
+}
+
+model MonthlyBudget {
+  id             String   @id @default(cuid())
+  householdId    String   @map("household_id")
+  periodYm       String   @map("period_ym")        // Format: "YYYY-MM" e.g., "2026-12"
+  sourcePeriodYm String?  @map("source_period_ym") // Tracks Auto-Carryover source month
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  household Household           @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  items     MonthlyBudgetItem[]
+
+  @@unique([householdId, periodYm])
+  @@index([householdId])
+  @@map("monthly_budgets")
+}
+
+model MonthlyBudgetItem {
+  id            String   @id @default(cuid())
+  householdId   String   @map("household_id")
+  budgetId      String   @map("budget_id")
+  categoryId    String   @map("category_id")
+  plannedAmount Decimal  @map("planned_amount") @db.Decimal(18, 2)
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  household Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  budget    MonthlyBudget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category  Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([budgetId, categoryId])
+  @@index([householdId])
+  @@map("monthly_budget_items")
+}
+
+model BudgetEstimator {
+  id          String   @id @default(cuid())
+  householdId String   @map("household_id")
+  categoryId  String   @map("category_id")
+  itemName    String   @map("item_name")
+  qty         Decimal  @db.Decimal(10, 2)
+  unit        String
+  estPrice    Decimal  @map("est_price") @db.Decimal(18, 2)
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, categoryId])
+  @@map("budget_estimators")
+}
+
+// ============================================================================
+// 3. LEDGER / UNIFIED TRANSACTIONS CONTEXT (Single Entry, Multi-Impact)
+// ============================================================================
+
+model Transaction {
+  id                String          @id @default(cuid())
+  householdId       String          @map("household_id")
+  memberId          String          @map("member_id")
+  date              DateTime
+  periodYm          String          @map("period_ym") // Format: "YYYY-MM" for fast monthly aggregation
+  type              TransactionType
+  amount            Decimal         @db.Decimal(18, 2)
+  categoryId        String?         @map("category_id")
+  accountSourceId   String?         @map("account_source_id")
+  accountDestId     String?         @map("account_dest_id")
+  financialTargetId String?         @map("financial_target_id")
+  eventBudgetId     String?         @map("event_budget_id")
+  eventBudgetItemId String?         @map("event_budget_item_id")
+  loanInstallmentId String?         @map("loan_installment_id")
+  isReimbursable    Boolean         @default(false) @map("is_reimbursable")
+  isSplit           Boolean         @default(false) @map("is_split")
+  note              String?
+  createdBy         String          @map("created_by")
+  updatedBy         String?         @map("updated_by")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  member          HouseholdMember  @relation("TransactionMember", fields: [memberId], references: [id], onDelete: Restrict)
+  category        Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  accountSource   Account?         @relation("TransactionSourceAccount", fields: [accountSourceId], references: [id], onDelete: SetNull)
+  accountDest     Account?         @relation("TransactionDestAccount", fields: [accountDestId], references: [id], onDelete: SetNull)
+  financialTarget FinancialTarget? @relation(fields: [financialTargetId], references: [id], onDelete: SetNull)
+  eventBudget     EventBudget?     @relation(fields: [eventBudgetId], references: [id], onDelete: SetNull)
+  eventBudgetItem EventBudgetItem? @relation(fields: [eventBudgetItemId], references: [id], onDelete: SetNull)
+  loanInstallment LoanInstallment? @relation(fields: [loanInstallmentId], references: [id], onDelete: SetNull)
+  investment      Investment?
+
+  @@index([householdId, periodYm])
+  @@index([householdId, memberId, date])
+  @@index([householdId, categoryId, periodYm])
+  @@index([householdId, type, periodYm])
+  @@map("transactions")
+}
+
+// ============================================================================
+// 4. DEBT & LOAN ENGINE CONTEXT (MVP: Fixed Rate, CC Full, CC Installment)
+// ============================================================================
+
+model Loan {
+  id                 String            @id @default(cuid())
+  householdId        String            @map("household_id")
+  accountId          String?           @map("account_id")  // Linked Credit Card Account when type == CREDIT_CARD
+  categoryId         String?           @map("category_id") // Linked Expense Category for MonthlyBudget realization
+  name               String
+  type               LoanType
+  paymentScheme      LoanPaymentScheme @map("payment_scheme")
+  principalAmount    Decimal           @map("principal_amount") @db.Decimal(18, 2)
+  totalPayable       Decimal           @map("total_payable") @db.Decimal(18, 2)
+  remainingPrincipal Decimal           @map("remaining_principal") @db.Decimal(18, 2)
+  tenorMonth         Int               @map("tenor_month")
+  installmentAmount  Decimal           @map("installment_amount") @db.Decimal(18, 2)
+  interestRate       Decimal?          @map("interest_rate") @db.Decimal(5, 2)
+  dueDay             Int?              @map("due_day") // Day of month (1-31)
+  status             LoanStatus        @default(ACTIVE)
+  startDate          DateTime          @map("start_date")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  household    Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  account      Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  installments LoanInstallment[]
+
+  @@index([householdId, status])
+  @@map("loans")
+}
+
+model LoanInstallment {
+  id              String            @id @default(cuid())
+  householdId     String            @map("household_id")
+  loanId          String            @map("loan_id")
+  installmentNo   Int               @map("installment_no")
+  dueDate         DateTime          @map("due_date")
+  principalAmount Decimal           @map("principal_amount") @db.Decimal(18, 2)
+  interestAmount  Decimal           @default(0) @map("interest_amount") @db.Decimal(18, 2)
+  totalAmount     Decimal           @map("total_amount") @db.Decimal(18, 2)
+  status          InstallmentStatus @default(UNPAID)
+  paidAt          DateTime?         @map("paid_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  loan         Loan          @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([loanId, installmentNo])
+  @@index([householdId, status, dueDate])
+  @@map("loan_installments")
+}
+
+// ============================================================================
+// 5. WEALTH & PLANNING CONTEXT (Investments, Assets, Targets, Event RAB)
+// ============================================================================
+
+model Investment {
+  id                String                   @id @default(cuid())
+  householdId       String                   @map("household_id")
+  transactionId     String                   @unique @map("transaction_id")
+  instrumentType    InvestmentInstrumentType @map("instrument_type")
+  tickerOrName      String                   @map("ticker_or_name") // e.g., "BBCA", "Sucorinvest Money Market"
+  action            InvestmentAction
+  units             Decimal                  @db.Decimal(18, 4) // Lots for stocks, units/grams for others
+  unitPrice         Decimal                  @map("unit_price") @db.Decimal(18, 2)
+  fee               Decimal                  @default(0) @db.Decimal(18, 2)
+  totalAmount       Decimal                  @map("total_amount") @db.Decimal(18, 2)
+  financialTargetId String?                  @map("financial_target_id")
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
+
+  // Relations
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  transaction     Transaction      @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  financialTarget FinancialTarget? @relation(fields: [financialTargetId], references: [id], onDelete: SetNull)
+
+  @@index([householdId, instrumentType])
+  @@map("investments")
+}
+
+model AssetMarketValue {
+  id             String                   @id @default(cuid())
+  householdId    String                   @map("household_id")
+  instrumentType InvestmentInstrumentType @map("instrument_type")
+  tickerOrName   String                   @map("ticker_or_name")
+  currentPrice   Decimal                  @map("current_price") @db.Decimal(18, 2)
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+
+  // Relations
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, instrumentType, tickerOrName])
+  @@index([householdId])
+  @@map("asset_market_values")
+}
+
+model PhysicalAsset {
+  id                     String            @id @default(cuid())
+  householdId            String            @map("household_id")
+  assetType              PhysicalAssetType @map("asset_type")
+  name                   String
+  detail                 String?
+  acquisitionValue       Decimal           @map("acquisition_value") @db.Decimal(18, 2)
+  currentValue           Decimal           @map("current_value") @db.Decimal(18, 2)
+  annualDepreciationRate Decimal?          @map("annual_depreciation_rate") @db.Decimal(5, 2)
+  annualAppreciationRate Decimal?          @map("annual_appreciation_rate") @db.Decimal(5, 2)
+  annualTaxAmount        Decimal?          @map("annual_tax_amount") @db.Decimal(18, 2)
+  financialTargetId      String?           @map("financial_target_id")
+  acquiredAt             DateTime?         @map("acquired_at")
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  household       Household        @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  financialTarget FinancialTarget? @relation(fields: [financialTargetId], references: [id], onDelete: SetNull)
+
+  @@index([householdId, assetType])
+  @@map("physical_assets")
+}
+
+model FinancialTarget {
+  id                String       @id @default(cuid())
+  householdId       String       @map("household_id")
+  name              String
+  targetAmount      Decimal      @map("target_amount") @db.Decimal(18, 2)
+  currentAmount     Decimal      @default(0) @map("current_amount") @db.Decimal(18, 2)
+  monthlyAllocation Decimal?     @map("monthly_allocation") @db.Decimal(18, 2)
+  fundingType       FundingType  @map("funding_type")
+  targetDate        DateTime?    @map("target_date")
+  status            TargetStatus @default(IN_PROGRESS)
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+
+  // Relations
+  household      Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+  investments    Investment[]
+  physicalAssets PhysicalAsset[]
+
+  @@index([householdId, status])
+  @@map("financial_targets")
+}
+
+model EventBudget {
+  id                String            @id @default(cuid())
+  householdId       String            @map("household_id")
+  name              String            // e.g., "Lebaran 2026", "RAB S2 Mario", "Pindah Rumah"
+  fundingSourceNote String?           @map("funding_source_note")
+  status            EventBudgetStatus @default(ACTIVE)
+  startDate         DateTime?         @map("start_date")
+  endDate           DateTime?         @map("end_date")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  household    Household         @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  items        EventBudgetItem[]
+  transactions Transaction[]
+
+  @@index([householdId, status])
+  @@map("event_budgets")
+}
+
+model EventBudgetItem {
+  id            String   @id @default(cuid())
+  householdId   String   @map("household_id")
+  eventBudgetId String   @map("event_budget_id")
+  itemName      String   @map("item_name")
+  plannedAmount Decimal  @map("planned_amount") @db.Decimal(18, 2)
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  household    Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  eventBudget  EventBudget   @relation(fields: [eventBudgetId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([householdId, eventBudgetId])
+  @@map("event_budget_items")
+}
+
+// ============================================================================
+// 6. ANALYTICS & AUTOMATION CONTEXT (Recurring & Notifications)
+// ============================================================================
+
+model RecurringRule {
+  id              String             @id @default(cuid())
+  householdId     String             @map("household_id")
+  memberId        String             @map("member_id")
+  name            String
+  type            TransactionType
+  amount          Decimal            @db.Decimal(18, 2)
+  categoryId      String?            @map("category_id")
+  accountSourceId String?            @map("account_source_id")
+  accountDestId   String?            @map("account_dest_id")
+  frequency       RecurringFrequency
+  nextRunDate     DateTime           @map("next_run_date")
+  autoPost        Boolean            @default(true) @map("auto_post")
+  isActive        Boolean            @default(true) @map("is_active")
+  note            String?
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  household     Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  member        HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  category      Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  accountSource Account?        @relation("RecurringSourceAccount", fields: [accountSourceId], references: [id], onDelete: SetNull)
+  accountDest   Account?        @relation("RecurringDestAccount", fields: [accountDestId], references: [id], onDelete: SetNull)
+
+  @@index([isActive, nextRunDate])
+  @@index([householdId])
+  @@map("recurring_rules")
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  householdId String           @map("household_id")
+  memberId    String           @map("member_id")
+  type        NotificationType
+  title       String
+  message     String
+  metadata    Json?
+  isRead      Boolean          @default(false) @map("is_read")
+  sentAt      DateTime         @default(now()) @map("sent_at")
+
+  // Relations
+  household Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  member    HouseholdMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, memberId, isRead])
+  @@map("notifications")
+}
