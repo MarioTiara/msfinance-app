@@ -1,0 +1,39 @@
+services:
+  postgres_dev:
+    image: postgres:16-alpine
+    container_name: msfinance_db_dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: msfinance
+      POSTGRES_PASSWORD: msfinance_dev_password
+      POSTGRES_DB: msfinance_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U msfinance -d msfinance_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres_test:
+    image: postgres:16-alpine
+    container_name: msfinance_db_test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: msfinance
+      POSTGRES_PASSWORD: msfinance_test_password
+      POSTGRES_DB: msfinance_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data # Berjalan di RAM agar integration test jauh lebih cepat
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U msfinance -d msfinance_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata_dev:
