@@ -148,7 +148,6 @@ model Household {
   categories        Category[]
   monthlyBudgets    MonthlyBudget[]
   budgetItems       MonthlyBudgetItem[]
-  budgetEstimators  BudgetEstimator[]
   transactions      Transaction[]
   loans             Loan[]
   loanInstallments  LoanInstallment[]
@@ -257,7 +256,6 @@ model Category {
   parent           Category?           @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children         Category[]          @relation("CategoryHierarchy")
   budgetItems      MonthlyBudgetItem[]
-  budgetEstimators BudgetEstimator[]
   transactions     Transaction[]
   loans            Loan[]
   recurringRules   RecurringRule[]
@@ -302,26 +300,6 @@ model MonthlyBudgetItem {
   @@unique([budgetId, categoryId])
   @@index([householdId])
   @@map("monthly_budget_items")
-}
-
-model BudgetEstimator {
-  id          String   @id @default(cuid())
-  householdId String   @map("household_id")
-  categoryId  String   @map("category_id")
-  itemName    String   @map("item_name")
-  qty         Decimal  @db.Decimal(10, 2)
-  unit        String
-  estPrice    Decimal  @map("est_price") @db.Decimal(18, 2)
-  note        String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  // Relations
-  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
-  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-
-  @@index([householdId, categoryId])
-  @@map("budget_estimators")
 }
 
 // ============================================================================
