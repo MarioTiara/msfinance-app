@@ -185,6 +185,22 @@ describe("Dual-mode token extraction & TenantContext resolver", () => {
   });
 });
 
+function createMockIdentityRepo(
+  overrides?: Partial<IdentityRepository>,
+): IdentityRepository {
+  return {
+    findMemberByEmail: vi.fn().mockResolvedValue(null),
+    findMemberById: vi.fn().mockResolvedValue(null),
+    listMembers: vi.fn().mockResolvedValue([]),
+    findExistingMemberIds: vi.fn().mockResolvedValue([]),
+    createHouseholdWithOwner: vi.fn(),
+    createMember: vi.fn(),
+    updateMember: vi.fn(),
+    updateMemberPermissions: vi.fn(),
+    ...overrides,
+  };
+}
+
 describe("Identity Use Cases (unit)", () => {
   it("strips client-supplied householdId in RegisterHouseholdSchema and registers owner", async () => {
     const parsed = RegisterHouseholdSchema.parse({
@@ -206,11 +222,10 @@ describe("Identity Use Cases (unit)", () => {
       email: "mario@example.com",
     });
 
-    const repo: IdentityRepository = {
+    const repo = createMockIdentityRepo({
       findMemberByEmail: vi.fn().mockResolvedValue(null),
-      findMemberById: vi.fn(),
       createHouseholdWithOwner: vi.fn().mockResolvedValue(record),
-    };
+    });
 
     const useCase = new RegisterHouseholdUseCase(repo);
     const result = await useCase.execute(parsed);
@@ -223,11 +238,9 @@ describe("Identity Use Cases (unit)", () => {
   });
 
   it("rejects duplicate email registration with ConflictError", async () => {
-    const repo: IdentityRepository = {
+    const repo = createMockIdentityRepo({
       findMemberByEmail: vi.fn().mockResolvedValue(createMockRecord()),
-      findMemberById: vi.fn(),
-      createHouseholdWithOwner: vi.fn(),
-    };
+    });
 
     const useCase = new RegisterHouseholdUseCase(repo);
     await expect(
@@ -243,13 +256,11 @@ describe("Identity Use Cases (unit)", () => {
 
   it("authenticates valid credentials and rejects wrong passwords in LoginUseCase", async () => {
     const passwordHash = await hashPassword("ValidPass123!");
-    const repo: IdentityRepository = {
+    const repo = createMockIdentityRepo({
       findMemberByEmail: vi
         .fn()
         .mockResolvedValue(createMockRecord({ passwordHash })),
-      findMemberById: vi.fn(),
-      createHouseholdWithOwner: vi.fn(),
-    };
+    });
 
     const useCase = new LoginUseCase(repo);
     const session = await useCase.execute({
@@ -268,11 +279,9 @@ describe("Identity Use Cases (unit)", () => {
 
   it("queries GetMeUseCase strictly with TenantContext householdId and memberId", async () => {
     const record = createMockRecord({ householdId: "hh_a", memberId: "mem_a" });
-    const repo: IdentityRepository = {
-      findMemberByEmail: vi.fn(),
+    const repo = createMockIdentityRepo({
       findMemberById: vi.fn().mockResolvedValue(record),
-      createHouseholdWithOwner: vi.fn(),
-    };
+    });
 
     const useCase = new GetMeUseCase(repo);
     const result = await useCase.execute({

@@ -25,15 +25,15 @@
 - [x] Add unit tests (`test/unit/`) & integration tests (`test/integration/`) verifying auth flows and strict `household_id` isolation
 
 ### Task 1.3: Family Members & Granular Authorization (`identity`)
-- [ ] Implement Member CRUD & Invitation/Creation use cases under `src/modules/identity/`
-- [ ] Implement Authorization guard helpers (`requireOwner`, `requireMenuAccess`, `getVisibleMemberIds`)
-- [ ] Implement `/api/v1/members` and `/api/v1/members/[id]/permissions`
-- [ ] Add unit & integration tests verifying Owner-only access, Menu-Level Permissions (`allowed_menus`), Member-Level Transaction Visibility (`visible_member_ids`), and cross-tenant isolation
+- [x] Implement Member CRUD & Invitation/Creation use cases under `src/modules/identity/`
+- [x] Implement Authorization guard helpers (`requireOwner`, `requireMenuAccess`, `getVisibleMemberIds`)
+- [x] Implement `/api/v1/members` and `/api/v1/members/[id]/permissions`
+- [x] Add unit & integration tests verifying Owner-only access, Menu-Level Permissions (`allowed_menus`), Member-Level Transaction Visibility (`visible_member_ids`), and cross-tenant isolation
 
 ### Task 1.4: Guided Onboarding & Family Preset Templates (`budgeting`)
-- [ ] Implement preset template definitions and atomic idempotent seeding use case for: **Newlywed / Couple**, **Family with Children**, and **Sandwich Generation** (with *Family Support* group)
-- [ ] Implement `/api/v1/onboarding/apply-template`
-- [ ] Add unit & integration tests verifying starter category seeding per preset
+- [x] Implement preset template definitions and atomic idempotent seeding use case for: **Newlywed / Couple**, **Family with Children**, and **Sandwich Generation** (with *Family Support* group)
+- [x] Implement `/api/v1/onboarding/apply-template`
+- [x] Add unit & integration tests verifying starter category seeding per preset
 
 ### Task 1.5: Master Data — Accounts/Wallets & Categories (`budgeting`)
 - [ ] Implement Accounts CRUD (`BANK`, `EWALLET`, `CASH`, `POCKET`, `CREDIT_CARD` with `credit_limit` & `available_limit`, `is_shared`, `is_emergency_fund`, and Soft Archive `is_active` / `archived_at`)

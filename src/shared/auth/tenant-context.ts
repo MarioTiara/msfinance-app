@@ -15,6 +15,12 @@ export const ALL_MENUS = [
   "settings",
 ] as const;
 
+export type MenuKey = (typeof ALL_MENUS)[number];
+
+export function isValidMenuKey(value: string): value is MenuKey {
+  return (ALL_MENUS as readonly string[]).includes(value);
+}
+
 export interface TenantContext {
   householdId: string;
   memberId: string;

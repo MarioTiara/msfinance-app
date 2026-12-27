@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import type {
   CreateHouseholdWithOwnerInput,
+  CreateMemberInput,
   IdentityRepository,
+  UpdateMemberInput,
+  UpdateMemberPermissionsInput,
 } from "@/modules/identity/domain/identity.repository";
 import type { HouseholdMemberRecord } from "@/modules/identity/domain/identity.types";
 import type {
@@ -93,6 +96,47 @@ export class PrismaIdentityRepository
     return row ? mapMemberRecord(row) : null;
   }
 
+  public async listMembers(
+    householdId: string,
+    options?: { memberIds?: readonly string[]; includeInactive?: boolean },
+  ): Promise<HouseholdMemberRecord[]> {
+    const rows = await prisma.householdMember.findMany({
+      where: {
+        householdId,
+        ...(options?.includeInactive ? {} : { isActive: true }),
+        ...(options?.memberIds !== undefined
+          ? { id: { in: [...options.memberIds] } }
+          : {}),
+      },
+      include: {
+        household: true,
+        permission: true,
+      },
+      orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+    });
+
+    return rows.map(mapMemberRecord);
+  }
+
+  public async findExistingMemberIds(
+    householdId: string,
+    memberIds: readonly string[],
+  ): Promise<string[]> {
+    if (memberIds.length === 0) {
+      return [];
+    }
+
+    const rows = await prisma.householdMember.findMany({
+      where: {
+        householdId,
+        id: { in: [...memberIds] },
+      },
+      select: { id: true },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
   public async findMemberContext(
     householdId: string,
     memberId: string,
@@ -102,15 +146,26 @@ export class PrismaIdentityRepository
       return null;
     }
 
+    let visibleMemberIds: string[];
+    if (record.member.role === "OWNER") {
+      const allMembers = await prisma.householdMember.findMany({
+        where: { householdId },
+        select: { id: true },
+      });
+      visibleMemberIds = allMembers.map((m) => m.id);
+    } else {
+      visibleMemberIds = record.permission?.visibleMemberIds ?? [
+        record.member.id,
+      ];
+    }
+
     return {
       id: record.member.id,
       householdId: record.member.householdId,
       role: record.member.role,
       isActive: record.member.isActive,
       allowedMenus: record.permission?.allowedMenus ?? [],
-      visibleMemberIds: record.permission?.visibleMemberIds ?? [
-        record.member.id,
-      ],
+      visibleMemberIds,
     };
   }
 
@@ -166,6 +221,126 @@ export class PrismaIdentityRepository
       }
       throw error;
     }
+  }
+
+  public async createMember(
+    input: CreateMemberInput,
+  ): Promise<HouseholdMemberRecord> {
+    try {
+      const created = await prisma.$transaction(async (tx) => {
+        const member = await tx.householdMember.create({
+          data: {
+            householdId: input.householdId,
+            email: input.email,
+            name: input.name,
+            passwordHash: input.passwordHash,
+            role: "MEMBER",
+            isActive: true,
+          },
+          include: {
+            household: true,
+          },
+        });
+
+        const visibleMemberIds = Array.from(
+          new Set([member.id, ...input.visibleMemberIds]),
+        );
+
+        const permission = await tx.memberPermission.create({
+          data: {
+            householdId: input.householdId,
+            memberId: member.id,
+            allowedMenus: input.allowedMenus,
+            visibleMemberIds,
+          },
+        });
+
+        return {
+          ...member,
+          permission,
+        };
+      });
+
+      return mapMemberRecord(created);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictError(
+          "An account with this email already exists",
+          "EMAIL_ALREADY_REGISTERED",
+        );
+      }
+      throw error;
+    }
+  }
+
+  public async updateMember(
+    householdId: string,
+    memberId: string,
+    input: UpdateMemberInput,
+  ): Promise<HouseholdMemberRecord | null> {
+    const result = await prisma.householdMember.updateMany({
+      where: {
+        id: memberId,
+        householdId,
+      },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
+
+    return this.findMemberById(householdId, memberId);
+  }
+
+  public async updateMemberPermissions(
+    householdId: string,
+    memberId: string,
+    input: UpdateMemberPermissionsInput,
+  ): Promise<HouseholdMemberRecord | null> {
+    const existing = await prisma.householdMember.findFirst({
+      where: {
+        id: memberId,
+        householdId,
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.memberPermission.updateMany({
+        where: {
+          householdId,
+          memberId,
+        },
+        data: {
+          allowedMenus: input.allowedMenus,
+          visibleMemberIds: input.visibleMemberIds,
+        },
+      });
+
+      if (updated.count === 0) {
+        await tx.memberPermission.create({
+          data: {
+            householdId,
+            memberId,
+            allowedMenus: input.allowedMenus,
+            visibleMemberIds: input.visibleMemberIds,
+          },
+        });
+      }
+    });
+
+    return this.findMemberById(householdId, memberId);
   }
 }
 
