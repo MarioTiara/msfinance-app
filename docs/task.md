@@ -1,5 +1,9 @@
 # Execution Roadmap — MSFinance
 
+> **Workflow Rule:** Implement **one task at a time**. Every task involving business logic or API endpoints **MUST** include automated tests (Unit, Integration, and/or E2E matching its layer) and pass `npm run typecheck` + `npm test` before being marked as done.
+
+---
+
 ## Section 1: Foundation, Multi-Tenant Auth & Master Data
 
 ### Task 1.1: Project Initialization & Configuration
@@ -13,3 +17,175 @@
 - [x] Validate `prisma/schema.prisma` (`npx prisma validate`) and run the initial migration (`npx prisma migrate dev --name init`) if `DATABASE_URL` is configured
 - [x] Add 1 sanity test in `test/unit/` to verify Vitest runs properly
 - [x] Verify `npm run typecheck`, `npm run build`, and `npm test` pass with zero errors
+
+### Task 1.2: Auth, Household Registration & TenantContext (`identity`)
+- [x] Implement `Money` value object & shared HTTP response envelope (`{ success, data, error }`) in `src/shared/`
+- [x] Implement password hashing (Argon2/bcrypt), dual-mode Auth middleware (`HttpOnly` cookie + `Authorization: Bearer <jwt>`), and `TenantContext` extractor (never trusting client-supplied `household_id`)
+- [x] Implement `/api/v1/auth/register` (Household + Owner), `/api/v1/auth/login`, `/api/v1/auth/logout`, and `/api/v1/auth/me`
+- [x] Add unit tests (`test/unit/`) & integration tests (`test/integration/`) verifying auth flows and strict `household_id` isolation
+
+### Task 1.3: Family Members & Granular Authorization (`identity`)
+- [ ] Implement Member CRUD & Invitation/Creation use cases under `src/modules/identity/`
+- [ ] Implement Authorization guard helpers (`requireOwner`, `requireMenuAccess`, `getVisibleMemberIds`)
+- [ ] Implement `/api/v1/members` and `/api/v1/members/[id]/permissions`
+- [ ] Add unit & integration tests verifying Owner-only access, Menu-Level Permissions (`allowed_menus`), Member-Level Transaction Visibility (`visible_member_ids`), and cross-tenant isolation
+
+### Task 1.4: Guided Onboarding & Family Preset Templates (`budgeting`)
+- [ ] Implement preset template definitions and atomic idempotent seeding use case for: **Newlywed / Couple**, **Family with Children**, and **Sandwich Generation** (with *Family Support* group)
+- [ ] Implement `/api/v1/onboarding/apply-template`
+- [ ] Add unit & integration tests verifying starter category seeding per preset
+
+### Task 1.5: Master Data — Accounts/Wallets & Categories (`budgeting`)
+- [ ] Implement Accounts CRUD (`BANK`, `EWALLET`, `CASH`, `POCKET`, `CREDIT_CARD` with `credit_limit` & `available_limit`, `is_shared`, `is_emergency_fund`, and Soft Archive `is_active` / `archived_at`)
+- [ ] Implement Income Categories (`ACTIVE` | `PASSIVE`) and 2-level Expense Categories (Main + Sub-Category, `is_sinking_fund`, Soft Archive `is_active` / `archived_at`)
+- [ ] Implement `/api/v1/accounts`, `/api/v1/accounts/[id]`, `/api/v1/categories`, and `/api/v1/categories/[id]/archive`
+- [ ] Add unit & integration tests verifying soft archive rules (no hard delete, hidden from active dropdowns, history preserved) and shared/personal visibility
+
+### Task 1.6: Section 1 UI (Mobile-First PWA Shell, Auth, Onboarding & Master Data)
+- [ ] Build mobile-first responsive layout (Bottom Navigation Bar for mobile, Sidebar for desktop) respecting `allowed_menus`
+- [ ] Build Login, Register Household, and Guided Onboarding preset selection screens
+- [ ] Build Authorization/Members settings page, Accounts/Wallets management page, and 2-level Categories management page (with Soft Archive toggle)
+- [ ] Add Playwright E2E tests (`test/e2e/`) for registration, onboarding preset selection, and responsive navigation on mobile (`390×844`) & desktop viewports
+
+---
+
+## Section 2: Core Transaction Engine & Versioned Monthly Budget
+
+### Task 2.1: Unified Transaction Engine (`income`, `expense`, `saving`, `transfer`, `adjustment`) (`ledger`)
+- [ ] Implement atomic (`prisma.$transaction`) Ledger orchestration for:
+  - `income`: increases `account_dest` balance
+  - `expense`: decreases `account_source` balance, supports `is_reimbursable` / `is_split` flags
+  - `saving`: internal `account_source` executes inter-account transfer (neutral to Expense Ratio); external source auto-records `income` + increases target pocket
+  - `transfer`: moves balance `account_source` → `account_dest` (neutral to Budget & Ratios); if `adminFee > 0`, atomically logs an `expense` for the fee from `account_source`
+  - `adjustment`: quick balance reconciliation to match real wallet balance (neutral to monthly ratios)
+- [ ] Implement Edit & Delete transactions with full atomic rollback and balance recalculation
+- [ ] Enforce audit fields (`created_by`, `updated_by`, `updated_at`) and `visible_member_ids` filtering on read
+- [ ] Implement `/api/v1/transactions` (`GET`, `POST`) and `/api/v1/transactions/[id]` (`GET`, `PATCH`, `DELETE`), plus quick-add category support
+- [ ] Add unit & integration tests verifying all 5 transaction types, `TRANSFER` + `adminFee`, atomic rollback on failure/delete, and member visibility
+
+### Task 2.2: Versioned Monthly Budget & Auto-Carryover (`budgeting`)
+- [ ] Implement first-month budget setup (`YYYY-MM`) and **Zero-Friction Auto-Carryover** (lazy cloning of previous month's `monthly_budget_items` for `is_active = true` categories, tracking `source_period_ym`)
+- [ ] Implement realization aggregator: per-member breakdown, Total Actuals, `Remaining Balance` (`Plan - Actual`), status (`Underspending` / `On Track` / `Overspending`), and **Unbudgeted Expense** surfacing (`Planned: 0`, `Actual: X`, Status: `Overspending`)
+- [ ] Implement `/api/v1/budgets/[periodYm]` (`GET`, `PUT`) and `/api/v1/budgets/[periodYm]/items`
+- [ ] Add unit & integration tests verifying auto-carryover cloning, soft-archived category exclusion without altering historical months, and unbudgeted expense calculation
+
+### Task 2.3: Saving, Emergency Fund & Sinking Funds Ledger (`ledger` / `budgeting`)
+- [ ] Implement Savings & Sinking Fund summary use cases (pocket inflows/Debit, withdrawals/Credit, monthly Net Cashflow, running balance per pocket)
+- [ ] Implement `/api/v1/savings/summary`
+- [ ] Add unit & integration tests for running balances and monthly net cashflow
+
+### Task 2.4: Section 2 UI (Quick-Add ≤ 5s, Transactions, Monthly Budget & Savings)
+- [ ] Build Quick-Add Transaction drawer/page (≤ 5 seconds entry) supporting `income`, `expense`, `saving`, `transfer` (+ optional `adminFee`), `adjustment`, and inline quick-add category
+- [ ] Build Transaction Feed with filters (member, type, category, month) and Edit/Delete actions
+- [ ] Build Monthly Budget screen with Auto-Carryover banner (*"Budget is active based on last month—want to adjust?"*), member breakdown, Unbudgeted Expense section, and status badges
+- [ ] Build Savings/Pockets overview UI
+- [ ] Add Playwright E2E tests covering logging `EXPENSE`, `TRANSFER` (+ `adminFee`), `SAVING`, and verifying live wallet balance & monthly budget updates
+
+---
+
+## Section 3: Debt & Loan Engine (Fixed & Credit Card)
+
+### Task 3.1: Loan Creation & Installment Auto-Generator (`debt`)
+- [ ] Implement Loan domain entities, installment auto-generator (exact `Decimal` rounding), and Prisma repositories for:
+  - **Fixed Rate Loan:** generates `N` (`tenor_month`) `loan_installments` (`principal / tenor` & `(total_payable - principal) / tenor`)
+  - **Credit Card — Full:** generates 1 installment and deducts `available_limit` on linked CC account
+  - **Credit Card — Installment:** generates `N` installments (`principal / tenor`) and deducts total principal from `available_limit`
+- [ ] Implement `/api/v1/loans` (`GET`, `POST`) and `/api/v1/loans/[id]` (`GET`, `PATCH`)
+- [ ] Add unit & integration tests verifying installment math and CC `available_limit` deduction
+
+### Task 3.2: Debt Payment Transaction Integration (`debt` + `ledger`)
+- [ ] Integrate atomic `debt_payment` handler into Ledger ACID orchestration:
+  - Marks `loan_installment` as `PAID` with `paid_at`
+  - Deducts `account_source` balance and reduces `remaining_principal` (auto-marks Loan `PAID_OFF` when all installments paid)
+  - Restores Credit Card `available_limit` when paying a CC loan
+  - Updates linked bill category actuals in `MonthlyBudget`
+  - Full atomic rollback if `debt_payment` transaction is deleted
+- [ ] Implement `/api/v1/loans/[id]/installments/[installmentId]/pay` (and unified support via `/api/v1/transactions`)
+- [ ] Add unit & integration tests verifying payment flow, CC limit restoration, and rollback on delete
+
+### Task 3.3: Section 3 UI (Loans, Credit Cards & Installment Tracker)
+- [ ] Build Debt & Loans dashboard showing active loans, remaining principal, CC limit utilization, and upcoming installments
+- [ ] Build Create Loan form (Fixed Rate, CC Full, CC Installment) and one-tap "Pay Installment" flow
+- [ ] Add Playwright E2E test for creating a loan and executing `DEBT_PAYMENT`
+
+---
+
+## Section 4: Wealth Management (Investments, Assets, Targets & Event RAB)
+
+### Task 4.1: Investments (`invest`) & Asset Market Value (`wealth` + `ledger`)
+- [ ] Implement `invest` Buy/Sell transactions (`STOCK`, `REKSADANA`, `GOLD_DIGITAL`, `DEPOSITO`, `BOND`, `OTHER`) with Indonesian Stock formula (`purchase_amount = lots × 100 × price + transaction_fee`) and atomic wallet balance update/rollback
+- [ ] Implement manual `asset_market_values` CRUD and portfolio current value + unrealized gain/loss calculation
+- [ ] Implement `/api/v1/investments` and `/api/v1/asset-market-values`
+- [ ] Add unit & integration tests verifying stock lot math, balance rollback, and unrealized gain/loss
+
+### Task 4.2: Derived Liquid Assets, Physical Assets & Net Worth (`wealth`)
+- [ ] Implement **Derived Liquid Assets** live aggregation (`accounts` + `investments × asset_market_values`, never duplicated in assets table)
+- [ ] Implement **Physical Assets** CRUD (`VEHICLE`, `PROPERTY`, `LAND`, `ELECTRONICS`, `PHYSICAL_GOLD`, `OTHER`) with valuation, depreciation/appreciation rates, and annual tax
+- [ ] Implement **Net Worth Summary** (`Total Derived Liquid Assets + Total Physical Assets - Total Remaining Debt`)
+- [ ] Implement `/api/v1/physical-assets` and `/api/v1/wealth/net-worth`
+- [ ] Add unit & integration tests verifying Net Worth accuracy across accounts, investments, physical assets, and remaining debt
+
+### Task 4.3: Financial Targets (Goals) & Auto-Progress (`wealth` + `ledger`)
+- [ ] Implement Financial Target CRUD and hook auto-progress updates (`current_amount` & completion %) into atomic `saving`, `invest`, and `physical_asset` mutations (create/edit/delete)
+- [ ] Implement `/api/v1/financial-targets` and `/api/v1/financial-targets/[id]`
+- [ ] Add unit & integration tests verifying auto-progress increments and rollbacks
+
+### Task 4.4: Event / Project Budgets (RAB) (`wealth` + `ledger`)
+- [ ] Implement Event Budget (`Planned` vs `Actual` line items, funding source) and hook `event_budget_id` / `event_budget_item_id` into Ledger without distorting regular monthly expense averages
+- [ ] Implement `/api/v1/event-budgets` and `/api/v1/event-budgets/[id]`
+- [ ] Add unit & integration tests verifying RAB realization and isolation from regular monthly averages
+
+### Task 4.5: Section 4 UI (Portfolio, Net Worth, Targets & Event RAB)
+- [ ] Build Investment Portfolio & Market Value update page
+- [ ] Build Net Worth & Physical Assets page (Derived Liquid vs Physical Assets breakdown)
+- [ ] Build Financial Targets progress cards and Event/Project RAB planner UI
+
+---
+
+## Section 5: Insights, Visualization & 7 Financial Ratios
+
+### Task 5.1: 7 Financial Health Ratios Engine (`analytics`)
+- [ ] Implement pure domain calculators and monthly analytics repository for all 7 ratios (`YYYY-MM`), handling zero-income / zero-expense edge cases:
+  1. **Savings Ratio:** `(Savings + Investments) / Total Income` (> 20%)
+  2. **Debt Service Ratio (DSR):** `Total Monthly Debt Payments / Total Income` (< 30%)
+  3. **Expense Ratio:** `Total Expenses / Total Income` (≤ 50%)
+  4. **Emergency Fund Ratio:** `Total Emergency Fund / (3–6 × Monthly Expenses)` (≥ 1.0x)
+  5. **Investment Ratio:** `Total Investment Value / Total Assets`
+  6. **Cash Flow Ratio:** `Total Income - Total Expenses` (Positive)
+  7. **Liquidity Ratio:** `Total Liquid Assets / Monthly Expenses` (≥ 3–6x)
+- [ ] Implement `/api/v1/analytics/ratios?period=YYYY-MM`
+- [ ] Add unit & integration tests covering all 7 ratios and edge cases
+
+### Task 5.2: Rule-Based Insights & Dashboard Aggregations (`analytics`)
+- [ ] Implement Insight Engine (e.g., category over-budget %, Savings Ratio < 20%, DSR > 30%) and Dashboard chart aggregations (*Budget vs. Actual*, *Income vs. Expense* multi-month trend, *Expense Distribution by Category*)
+- [ ] Implement `/api/v1/analytics/dashboard?period=YYYY-MM` and `/api/v1/analytics/insights?period=YYYY-MM`
+- [ ] Add unit & integration tests verifying insight triggers and chart aggregations
+
+### Task 5.3: Section 5 UI (Family Dashboard, Charts & Insights)
+- [ ] Build main Family Dashboard (load time < 1.5s) featuring Net Worth card, 7 Financial Ratios grid, *Budget vs. Actual* chart, *Income vs. Expense* trend, *Category Pie/Bar* chart, and Rule-Based Insights feed
+
+---
+
+## Section 6: Automation, Notifications & MVP Launch Readiness
+
+### Task 6.1: Recurring Transactions Engine (`analytics` + `ledger`)
+- [ ] Implement Recurring Rules CRUD (`WEEKLY`, `MONTHLY`, `YEARLY`), `next_run_date` advancement, `auto_post` vs `confirm-first` execution, and idempotent secured cron runner (`CRON_SECRET`)
+- [ ] Implement `/api/v1/recurring-rules` and `/api/v1/cron/recurring`
+- [ ] Add unit & integration tests verifying scheduling, idempotency, and `CRON_SECRET` protection
+
+### Task 6.2: Notification Engine (`analytics`)
+- [ ] Implement Notification repository, in-app inbox endpoints (`/api/v1/notifications`, mark as read), email sender adapter, and secured cron endpoints (`/api/v1/cron/bill-reminders`, `/api/v1/cron/weekly-digest`) covering:
+  - **Over-Budget Alert:** 80% warning & >100% over-budget triggered on `expense`
+  - **Bill Due Reminder:** D-3 and D-1 reminders for unpaid `loan_installments` and recurring bills
+  - **Weekly Financial Digest:** weekly summary email
+- [ ] Add unit & integration tests verifying alert thresholds and reminder windows
+
+### Task 6.3: Household Data Export (CSV / Excel) (`analytics`)
+- [ ] Implement `/api/v1/export/transactions?format=csv|xlsx&period=YYYY-MM`
+- [ ] Add integration tests verifying household-scoped export (zero cross-tenant leakage & member visibility enforcement)
+
+### Task 6.4: E2E Testing, Performance & MVP Launch Readiness
+- [ ] Complete Playwright E2E suite (`test/e2e/`) covering multi-tenant isolation (Household A vs B), granular RBAC, end-to-end financial consistency (Income → Expense → Budget Auto-Carryover → Debt Payment → Net Worth & 7 Ratios), and PWA offline fallback (`/offline`)
+- [ ] Verify Service Worker caching rules (no stale `/api/v1/*` responses) and NFR targets (daily transaction entry ≤ 5s, dashboard load < 1.5s)
+- [ ] Run full verification (`npm run typecheck`, `npm test`, `npx playwright test`, `npm run build`)
+- [ ] Prepare production environment variables, database migration script, external cron triggers, and deploy MVP
