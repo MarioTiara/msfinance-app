@@ -47,6 +47,27 @@ export class CreateMemberUseCase {
       }
     }
 
+    if (input.allowedCategoryIds.length > 0) {
+      const existingCategoryIds =
+        await this.identityRepository.findExistingCategoryIds(
+          ctx.householdId,
+          input.allowedCategoryIds,
+        );
+      if (existingCategoryIds.length !== input.allowedCategoryIds.length) {
+        throw new ValidationError(
+          "All allowedCategoryIds must belong to your household",
+          [
+            {
+              field: "allowedCategoryIds",
+              message:
+                "One or more category IDs do not exist in your household",
+            },
+          ],
+          "INVALID_ALLOWED_CATEGORIES",
+        );
+      }
+    }
+
     const passwordHash = await hashPassword(input.password);
     const created = await this.identityRepository.createMember({
       householdId: ctx.householdId,
@@ -55,6 +76,10 @@ export class CreateMemberUseCase {
       passwordHash,
       allowedMenus: input.allowedMenus,
       visibleMemberIds: input.visibleMemberIds,
+      isCategoryRestricted: input.isCategoryRestricted,
+      allowedCategoryIds: input.isCategoryRestricted
+        ? input.allowedCategoryIds
+        : [],
     });
 
     return toMemberWithPermissionsDto(created);

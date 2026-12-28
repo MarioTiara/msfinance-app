@@ -79,6 +79,7 @@ export interface BudgetLineRealizationDto {
   categoryIsActive: boolean;
   isSinkingFund: boolean;
   plannedAmount: string;
+  plannedSharePercent: number;
   actualAmount: string;
   remainingBalance: string;
   status: BudgetStatus;
@@ -125,6 +126,7 @@ function toLineDto(line: BudgetLineRealization): BudgetLineRealizationDto {
     categoryIsActive: line.categoryIsActive,
     isSinkingFund: line.isSinkingFund,
     plannedAmount: line.plannedAmount.toDecimalString(),
+    plannedSharePercent: line.plannedSharePercent,
     actualAmount: line.actualAmount.toDecimalString(),
     remainingBalance: line.remainingBalance.toDecimalString(),
     status: line.status,

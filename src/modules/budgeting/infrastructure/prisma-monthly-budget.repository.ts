@@ -350,7 +350,12 @@ export class PrismaMonthlyBudgetRepository implements MonthlyBudgetRepository {
     householdId: string,
     periodYm: string,
     visibleMemberIds?: readonly string[],
+    allowedCategoryIds?: readonly string[],
   ): Promise<BudgetExpenseEntry[]> {
+    if (allowedCategoryIds !== undefined && allowedCategoryIds.length === 0) {
+      return [];
+    }
+
     const rows = await prisma.transaction.findMany({
       where: {
         householdId,
@@ -361,6 +366,9 @@ export class PrismaMonthlyBudgetRepository implements MonthlyBudgetRepository {
         ],
         ...(visibleMemberIds !== undefined
           ? { memberId: { in: [...visibleMemberIds] } }
+          : {}),
+        ...(allowedCategoryIds !== undefined
+          ? { categoryId: { in: [...allowedCategoryIds] } }
           : {}),
       },
       include: {

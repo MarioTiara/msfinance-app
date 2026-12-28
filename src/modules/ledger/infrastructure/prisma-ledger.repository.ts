@@ -301,11 +301,22 @@ export class PrismaLedgerRepository implements LedgerRepository {
     householdId: string,
     filter: ListTransactionsFilter,
   ): Promise<ListTransactionsResult> {
+    if (
+      filter.allowedCategoryIds !== undefined &&
+      filter.allowedCategoryIds.length === 0
+    ) {
+      return { items: [], total: 0 };
+    }
+
     const where: Prisma.TransactionWhereInput = {
       householdId,
       ...(filter.periodYm ? { periodYm: filter.periodYm } : {}),
       ...(filter.type ? { type: filter.type } : {}),
-      ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
+      ...(filter.categoryId
+        ? { categoryId: filter.categoryId }
+        : filter.allowedCategoryIds !== undefined
+          ? { categoryId: { in: [...filter.allowedCategoryIds] } }
+          : {}),
       ...(filter.accountId
         ? {
             OR: [

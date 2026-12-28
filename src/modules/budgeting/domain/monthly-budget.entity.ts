@@ -58,6 +58,7 @@ export interface BudgetLineRealization {
   categoryIsActive: boolean;
   isSinkingFund: boolean;
   plannedAmount: Money;
+  plannedSharePercent: number;
   actualAmount: Money;
   remainingBalance: Money;
   status: BudgetStatus;

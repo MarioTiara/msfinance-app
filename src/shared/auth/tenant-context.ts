@@ -27,6 +27,8 @@ export interface TenantContext {
   role: AuthMemberRole;
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
 }
 
 export interface TenantMemberSnapshot {
@@ -36,6 +38,8 @@ export interface TenantMemberSnapshot {
   isActive: boolean;
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted?: boolean;
+  allowedCategoryIds?: string[];
 }
 
 export interface TenantMemberLookup {
@@ -124,6 +128,11 @@ export async function resolveTenantContext(
 
   const allowedMenus =
     member.role === "OWNER" ? [...ALL_MENUS] : member.allowedMenus;
+  const isCategoryRestricted =
+    member.role === "OWNER" ? false : Boolean(member.isCategoryRestricted);
+  const allowedCategoryIds = isCategoryRestricted
+    ? Array.from(new Set(member.allowedCategoryIds ?? []))
+    : [];
 
   return {
     householdId: member.householdId,
@@ -131,5 +140,7 @@ export async function resolveTenantContext(
     role: member.role,
     allowedMenus,
     visibleMemberIds: member.visibleMemberIds,
+    isCategoryRestricted,
+    allowedCategoryIds,
   };
 }

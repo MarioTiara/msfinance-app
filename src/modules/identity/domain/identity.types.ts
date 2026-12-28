@@ -14,6 +14,8 @@ export interface MemberPermissionEntity {
   memberId: string;
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
   updatedAt: Date;
 }
 

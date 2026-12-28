@@ -65,6 +65,8 @@ export interface AuthMemberDto {
 export interface AuthPermissionsDto {
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
 }
 
 export interface AuthMeDto {

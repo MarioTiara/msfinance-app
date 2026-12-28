@@ -64,6 +64,8 @@ function createMockRecord(
       memberId,
       allowedMenus: overrides?.allowedMenus ?? [...ALL_MENUS],
       visibleMemberIds: overrides?.visibleMemberIds ?? [memberId],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
       updatedAt: now,
     },
   };
@@ -154,6 +156,8 @@ describe("Dual-mode token extraction & TenantContext resolver", () => {
       role: "MEMBER",
       allowedMenus: ["dashboard", "transactions"],
       visibleMemberIds: ["mem_a"],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
     });
   });
 
@@ -193,6 +197,7 @@ function createMockIdentityRepo(
     findMemberById: vi.fn().mockResolvedValue(null),
     listMembers: vi.fn().mockResolvedValue([]),
     findExistingMemberIds: vi.fn().mockResolvedValue([]),
+    findExistingCategoryIds: vi.fn().mockResolvedValue([]),
     createHouseholdWithOwner: vi.fn(),
     createMember: vi.fn(),
     updateMember: vi.fn(),
@@ -290,6 +295,8 @@ describe("Identity Use Cases (unit)", () => {
       role: "OWNER",
       allowedMenus: [...ALL_MENUS],
       visibleMemberIds: ["mem_a"],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
     });
 
     expect(repo.findMemberById).toHaveBeenCalledWith("hh_a", "mem_a");

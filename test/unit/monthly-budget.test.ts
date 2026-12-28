@@ -26,6 +26,8 @@ function makeContext(overrides?: Partial<TenantContext>): TenantContext {
     role: "OWNER",
     allowedMenus: [...ALL_MENUS],
     visibleMemberIds: ["owner_a", "spouse_a"],
+    isCategoryRestricted: false,
+    allowedCategoryIds: [],
     ...overrides,
   };
 }

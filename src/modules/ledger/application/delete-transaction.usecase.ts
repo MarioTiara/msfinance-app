@@ -8,7 +8,10 @@ import {
   toBalanceDeltaDto,
   type DeleteTransactionResponseDto,
 } from "@/modules/ledger/interface/transaction.dto";
-import { requireMenuAccess } from "@/shared/auth/authorization";
+import {
+  assertCategoryAccess,
+  requireMenuAccess,
+} from "@/shared/auth/authorization";
 import type { TenantContext } from "@/shared/auth/tenant-context";
 import {
   ForbiddenError,
@@ -48,6 +51,8 @@ export class DeleteTransactionUseCase {
           "OWNER_REQUIRED",
         );
       }
+
+      assertCategoryAccess(ctx, existing.categoryId);
 
       const rollbackDeltas = invertBalanceDeltas(
         computeTransactionBalanceDeltas(existing),

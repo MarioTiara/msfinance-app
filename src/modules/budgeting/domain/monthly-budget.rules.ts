@@ -85,6 +85,20 @@ function buildMemberBreakdown(
   });
 }
 
+function computeSharePercent(part: Money, total: Money): number {
+  const totalMinor = total.toMinorUnits();
+  if (totalMinor <= 0n) {
+    return 0;
+  }
+  const partMinor = part.toMinorUnits();
+  // Basis points (0.01% precision) using half-away-from-zero integer math
+  const scaled = partMinor * 10000n;
+  const quotient = scaled / totalMinor;
+  const remainder = scaled % totalMinor;
+  const bps = remainder * 2n >= totalMinor ? quotient + 1n : quotient;
+  return Number(bps) / 100;
+}
+
 /**
  * Pure Monthly Budget Realization Aggregator:
  * Computes per-category member breakdowns, Total Actuals, Remaining Balance (Plan - Actual),
@@ -113,6 +127,9 @@ export function aggregateMonthlyBudgetRealization(params: {
 
   const budgetedCategoryIds = new Set<string>();
   const budgetedLines: BudgetLineRealization[] = [];
+  const totalPlanned = Money.sum(
+    (budget?.items ?? []).map((item) => item.plannedAmount),
+  );
 
   for (const item of budget?.items ?? []) {
     budgetedCategoryIds.add(item.categoryId);
@@ -128,6 +145,7 @@ export function aggregateMonthlyBudgetRealization(params: {
       categoryIsActive: item.categoryIsActive,
       isSinkingFund: item.isSinkingFund,
       plannedAmount: item.plannedAmount,
+      plannedSharePercent: computeSharePercent(item.plannedAmount, totalPlanned),
       actualAmount,
       remainingBalance,
       status: evaluateBudgetStatus(item.plannedAmount, actualAmount),
@@ -157,6 +175,7 @@ export function aggregateMonthlyBudgetRealization(params: {
       categoryIsActive: first.categoryIsActive,
       isSinkingFund: false,
       plannedAmount,
+      plannedSharePercent: 0,
       actualAmount,
       remainingBalance,
       status: evaluateBudgetStatus(plannedAmount, actualAmount),
@@ -171,7 +190,6 @@ export function aggregateMonthlyBudgetRealization(params: {
     return a.categoryName.localeCompare(b.categoryName);
   });
 
-  const totalPlanned = Money.sum(budgetedLines.map((line) => line.plannedAmount));
   const totalBudgetedActual = Money.sum(
     budgetedLines.map((line) => line.actualAmount),
   );

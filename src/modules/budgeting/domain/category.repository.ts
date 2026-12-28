@@ -8,6 +8,7 @@ export interface ListCategoriesFilter {
   type?: CategoryType;
   includeArchived?: boolean;
   parentId?: string | null;
+  ids?: readonly string[];
 }
 
 export interface CreateCategoryRepositoryInput {
@@ -42,6 +43,10 @@ export interface CategoryRepository {
     householdId: string,
     categoryId: string,
   ): Promise<CategoryEntity | null>;
+  findByIds(
+    householdId: string,
+    categoryIds: readonly string[],
+  ): Promise<CategoryEntity[]>;
   findDuplicate(
     householdId: string,
     type: CategoryType,

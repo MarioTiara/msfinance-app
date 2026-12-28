@@ -57,3 +57,62 @@ export function canViewMember(
   }
   return getVisibleMemberIds(ctx).includes(targetMemberId);
 }
+
+/**
+ * Returns true only when the authenticated member is subject to category-level
+ * access restrictions. Household OWNER or unrestricted members always return false.
+ */
+export function isCategoryRestrictedMember(ctx: TenantContext): boolean {
+  return ctx.role !== "OWNER" && ctx.isCategoryRestricted;
+}
+
+/**
+ * Returns the deduplicated list of allowed category IDs when the member is
+ * category-restricted, or `null` when unrestricted (OWNER or isCategoryRestricted=false).
+ */
+export function getAllowedCategoryIds(ctx: TenantContext): string[] | null {
+  if (!isCategoryRestrictedMember(ctx)) {
+    return null;
+  }
+
+  const uniqueIds = new Set<string>();
+  for (const id of ctx.allowedCategoryIds) {
+    if (id.trim().length > 0) {
+      uniqueIds.add(id);
+    }
+  }
+  return Array.from(uniqueIds);
+}
+
+/**
+ * Enforces category-level access control for restricted members.
+ * No-op for OWNER or unrestricted members.
+ */
+export function assertCategoryAccess(
+  ctx: TenantContext,
+  categoryId: string | null,
+): void {
+  const allowedIds = getAllowedCategoryIds(ctx);
+  if (allowedIds === null) {
+    return;
+  }
+
+  if (categoryId === null || !allowedIds.includes(categoryId)) {
+    throw new ForbiddenError(
+      "You do not have permission to access this category",
+      "CATEGORY_ACCESS_DENIED",
+    );
+  }
+}
+
+/**
+ * Restricted members have read-only access to their assigned monthly budget items.
+ */
+export function requireUnrestrictedBudgetWrite(ctx: TenantContext): void {
+  if (isCategoryRestrictedMember(ctx)) {
+    throw new ForbiddenError(
+      "Category-restricted members have read-only access to monthly budgets",
+      "BUDGET_READ_ONLY",
+    );
+  }
+}

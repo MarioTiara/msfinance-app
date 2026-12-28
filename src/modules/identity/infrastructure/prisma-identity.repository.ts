@@ -55,6 +55,8 @@ function mapMemberRecord(row: PrismaMemberWithRelations): HouseholdMemberRecord 
           memberId: row.permission.memberId,
           allowedMenus: toStringArray(row.permission.allowedMenus),
           visibleMemberIds: toStringArray(row.permission.visibleMemberIds),
+          isCategoryRestricted: row.permission.isCategoryRestricted,
+          allowedCategoryIds: row.permission.allowedCategoryIds,
           updatedAt: row.permission.updatedAt,
         }
       : null,
@@ -137,6 +139,25 @@ export class PrismaIdentityRepository
     return rows.map((row) => row.id);
   }
 
+  public async findExistingCategoryIds(
+    householdId: string,
+    categoryIds: readonly string[],
+  ): Promise<string[]> {
+    if (categoryIds.length === 0) {
+      return [];
+    }
+
+    const rows = await prisma.category.findMany({
+      where: {
+        householdId,
+        id: { in: [...categoryIds] },
+      },
+      select: { id: true },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
   public async findMemberContext(
     householdId: string,
     memberId: string,
@@ -166,6 +187,14 @@ export class PrismaIdentityRepository
       isActive: record.member.isActive,
       allowedMenus: record.permission?.allowedMenus ?? [],
       visibleMemberIds,
+      isCategoryRestricted:
+        record.member.role === "OWNER"
+          ? false
+          : (record.permission?.isCategoryRestricted ?? false),
+      allowedCategoryIds:
+        record.member.role === "OWNER"
+          ? []
+          : (record.permission?.allowedCategoryIds ?? []),
     };
   }
 
@@ -252,6 +281,8 @@ export class PrismaIdentityRepository
             memberId: member.id,
             allowedMenus: input.allowedMenus,
             visibleMemberIds,
+            isCategoryRestricted: input.isCategoryRestricted,
+            allowedCategoryIds: input.allowedCategoryIds,
           },
         });
 
@@ -325,6 +356,8 @@ export class PrismaIdentityRepository
         data: {
           allowedMenus: input.allowedMenus,
           visibleMemberIds: input.visibleMemberIds,
+          isCategoryRestricted: input.isCategoryRestricted,
+          allowedCategoryIds: input.allowedCategoryIds,
         },
       });
 
@@ -335,6 +368,8 @@ export class PrismaIdentityRepository
             memberId,
             allowedMenus: input.allowedMenus,
             visibleMemberIds: input.visibleMemberIds,
+            isCategoryRestricted: input.isCategoryRestricted,
+            allowedCategoryIds: input.allowedCategoryIds,
           },
         });
       }

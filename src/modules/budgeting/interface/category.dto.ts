@@ -91,6 +91,7 @@ export interface CategoryDto {
   description: string | null;
   isSinkingFund: boolean;
   isActive: boolean;
+  isHierarchyContextOnly: boolean;
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -101,7 +102,10 @@ export interface ArchiveCategoryResponseDto {
   archivedChildrenCount: number;
 }
 
-export function toCategoryDto(entity: CategoryEntity): CategoryDto {
+export function toCategoryDto(
+  entity: CategoryEntity,
+  options?: { isHierarchyContextOnly?: boolean },
+): CategoryDto {
   return {
     id: entity.id,
     householdId: entity.householdId,
@@ -112,6 +116,7 @@ export function toCategoryDto(entity: CategoryEntity): CategoryDto {
     description: entity.description,
     isSinkingFund: entity.isSinkingFund,
     isActive: entity.isActive,
+    isHierarchyContextOnly: options?.isHierarchyContextOnly ?? false,
     archivedAt: entity.archivedAt?.toISOString() ?? null,
     createdAt: entity.createdAt.toISOString(),
     updatedAt: entity.updatedAt.toISOString(),

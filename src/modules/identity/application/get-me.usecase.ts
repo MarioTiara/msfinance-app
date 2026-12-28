@@ -33,6 +33,8 @@ export class GetMeUseCase {
       permissions: {
         allowedMenus: ctx.allowedMenus,
         visibleMemberIds: ctx.visibleMemberIds,
+        isCategoryRestricted: ctx.isCategoryRestricted,
+        allowedCategoryIds: ctx.allowedCategoryIds,
       },
     };
   }

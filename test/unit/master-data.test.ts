@@ -34,6 +34,8 @@ function makeContext(overrides?: Partial<TenantContext>): TenantContext {
     role: "OWNER",
     allowedMenus: [...ALL_MENUS],
     visibleMemberIds: ["owner_a", "spouse_a"],
+    isCategoryRestricted: false,
+    allowedCategoryIds: [],
     ...overrides,
   };
 }
@@ -291,6 +293,7 @@ describe("Account & Category Use Cases (unit)", () => {
     const repo: CategoryRepository = {
       list: vi.fn(),
       findById: vi.fn().mockResolvedValue(archived),
+      findByIds: vi.fn().mockResolvedValue([]),
       findDuplicate: vi.fn().mockResolvedValue(existing),
       create: vi.fn(),
       update: vi.fn(),

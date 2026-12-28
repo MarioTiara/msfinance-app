@@ -62,6 +62,8 @@ export class RegisterHouseholdUseCase {
         visibleMemberIds: record.permission?.visibleMemberIds ?? [
           record.member.id,
         ],
+        isCategoryRestricted: false,
+        allowedCategoryIds: [],
       },
     };
   }

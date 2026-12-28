@@ -146,12 +146,14 @@ export interface TenantContext {
   role: 'OWNER' | 'MEMBER';
   allowedMenus: string[];
   visibleMemberIds: string[]; // Members whose transactions this user can view
+  isCategoryRestricted: boolean; // When true (for non-OWNER), scopes categories, budgets, and transactions to allowedCategoryIds
+  allowedCategoryIds: string[]; // Whitelisted category IDs within the household when isCategoryRestricted is true
 }
 ```
 
 1. **Authentication:** Extracts `memberId` and `householdId` from either the `Authorization: Bearer <jwt>` header (Flutter / API clients) or the `HttpOnly` session cookie (Next.js Web/PWA).
 2. **Tenant Scoping:** Every repository method requires `householdId` as an explicit first parameter (e.g., `findById(householdId, transactionId)`).
-3. **Granular Visibility:** Queries on `transactions` and `accounts` automatically filter by `visibleMemberIds` and `is_shared = true` for non-owner members.
+3. **Granular Visibility:** Queries on `transactions` and `accounts` automatically filter by `visibleMemberIds` and `is_shared = true` for non-owner members. When `isCategoryRestricted` is `true` (non-owner members only), `GET /api/v1/categories`, `GET /api/v1/budgets/[periodYm]`, and `/api/v1/transactions` further scope reads/writes strictly to `allowedCategoryIds`, recalculate budget totals/proportions solely from filtered items, and enforce read-only access on monthly budgets (`403 Forbidden` on budget writes).
 
 ---
 

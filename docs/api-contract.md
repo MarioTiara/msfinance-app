@@ -38,10 +38,15 @@
 - All transactional and master data tables must include a `household_id` column and enforce strict data isolation (*Row-Level Security / tenant scoping*) so data between families can never leak or overlap.
 
 ### 2.2 Roles & Granular Access Control
-Each *Household* consists of 1 **Main Account (Owner)** and multiple **Family Members** (Spouse, Children, or Other Members). Through the **Authorization** menu, the *Main Account* can configure:
-1. **Menu-Level Permission:** Define which modules each member can access (e.g., children can only access *Transaction Record* for their allowance without access to *Income*, *Assets*, or *Debt*).
-2. **Member-Level Transaction Visibility:** Define whose transactions a specific member can view within the same household (e.g., Husband & Wife can view all transactions; Children can only view their own).
-3. **Wallet Visibility:** Each account/wallet can be marked as **Shared** or **Personal**.
+Each *Household* consists of 1 **Main Account (Owner)** and multiple **Family Members** (Spouse, Children, or Other Members). Through the **Authorization** menu (`PATCH/PUT /api/v1/members/[id]/permissions`), the *Main Account* can configure:
+1. **Menu-Level Permission (`allowedMenus`):** Define which modules each member can access (e.g., children can only access *Transaction Record* and *Monthly Budget* for their allowance without access to *Income*, *Assets*, or *Debt*).
+2. **Member-Level Transaction Visibility (`visibleMemberIds`):** Define whose transactions a specific member can view within the same household (e.g., Husband & Wife can view all transactions; Children can only view their own).
+3. **Category-Level Access Control (`isCategoryRestricted`, `allowedCategoryIds`):** Optionally restrict a non-owner member to an explicit allowlist of household category IDs (`GET /api/v1/auth/me`, `GET /api/v1/members`, and `PATCH/PUT /api/v1/members/[id]/permissions` expose `isCategoryRestricted` and `allowedCategoryIds`; all `allowedCategoryIds` must belong to the same `householdId`). When `isCategoryRestricted` is `true`:
+   - `GET /api/v1/categories` returns only categories in `allowedCategoryIds` (plus parent main categories flagged `isHierarchyContextOnly: true` for 2-level display).
+   - `GET /api/v1/budgets/[periodYm]` filters `monthly_budget_items` and actuals strictly to `visibleMemberIds` and `allowedCategoryIds`, recalculating all totals, shares, and unbudgeted expenses solely from filtered items so total family budgets are never leaked.
+   - `PUT /api/v1/budgets/[periodYm]` and `/api/v1/budgets/[periodYm]/items` return `403 Forbidden` (read-only budget access for category-restricted members).
+   - `GET/POST/PATCH/DELETE /api/v1/transactions` enforce both `visibleMemberIds` and `categoryId IN allowedCategoryIds`, returning `403 Forbidden` for unallowed categories or inaccessible accounts.
+4. **Wallet Visibility:** Each account/wallet can be marked as **Shared** or **Personal**.
 
 ---
 

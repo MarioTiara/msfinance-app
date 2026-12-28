@@ -19,6 +19,7 @@ export interface ListTransactionsFilter {
   accountId?: string;
   memberId?: string;
   visibleMemberIds?: readonly string[];
+  allowedCategoryIds?: readonly string[];
   page: number;
   limit: number;
 }

@@ -12,8 +12,10 @@ import {
   type UpsertBudgetItemsDto,
 } from "@/modules/budgeting/interface/monthly-budget.dto";
 import {
+  getAllowedCategoryIds,
   getVisibleMemberIds,
   requireMenuAccess,
+  requireUnrestrictedBudgetWrite,
 } from "@/shared/auth/authorization";
 import type { TenantContext } from "@/shared/auth/tenant-context";
 import { NotFoundError, ValidationError } from "@/shared/domain/errors";
@@ -85,16 +87,29 @@ async function buildRealizationDto(
 ): Promise<MonthlyBudgetRealizationDto> {
   const visibleMemberIds =
     ctx.role === "OWNER" ? undefined : getVisibleMemberIds(ctx);
+  const allowedCategoryIds = getAllowedCategoryIds(ctx);
+
+  const scopedBudget =
+    budget !== null && allowedCategoryIds !== null
+      ? {
+          ...budget,
+          items: budget.items.filter((item) =>
+            allowedCategoryIds.includes(item.categoryId),
+          ),
+        }
+      : budget;
+
   const expenses = await repository.listExpensesForPeriod(
     ctx.householdId,
     periodYm,
     visibleMemberIds,
+    allowedCategoryIds ?? undefined,
   );
 
   const summary = aggregateMonthlyBudgetRealization({
     householdId: ctx.householdId,
     periodYm,
-    budget,
+    budget: scopedBudget,
     expenses,
   });
 
@@ -130,6 +145,7 @@ export class PutMonthlyBudgetUseCase {
     input: PutMonthlyBudgetDto,
   ): Promise<MonthlyBudgetRealizationDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
     assertValidPeriodYm(periodYm);
 
     await validateBudgetExpenseCategories(
@@ -157,6 +173,7 @@ export class UpsertMonthlyBudgetItemsUseCase {
     input: UpsertBudgetItemsDto,
   ): Promise<MonthlyBudgetRealizationDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
     assertValidPeriodYm(periodYm);
 
     await validateBudgetExpenseCategories(
@@ -210,6 +227,7 @@ export class RemoveMonthlyBudgetItemUseCase {
     categoryId: string,
   ): Promise<MonthlyBudgetRealizationDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
     assertValidPeriodYm(periodYm);
 
     // Ensure Auto-Carryover ran before removing an item from a new month

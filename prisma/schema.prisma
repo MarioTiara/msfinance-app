@@ -188,12 +188,14 @@ model HouseholdMember {
 }
 
 model MemberPermission {
-  id               String   @id @default(cuid())
-  householdId      String   @map("household_id")
-  memberId         String   @unique @map("member_id")
-  allowedMenus     Json     @default("[]") @map("allowed_menus")      // e.g., ["dashboard", "transactions", "budgets"]
-  visibleMemberIds Json     @default("[]") @map("visible_member_ids") // Member IDs whose transactions this member can view
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  id                   String   @id @default(cuid())
+  householdId          String   @map("household_id")
+  memberId             String   @unique @map("member_id")
+  allowedMenus         Json     @default("[]") @map("allowed_menus")      // e.g., ["dashboard", "transactions", "budgets"]
+  visibleMemberIds     Json     @default("[]") @map("visible_member_ids") // Member IDs whose transactions this member can view
+  isCategoryRestricted Boolean  @default(false) @map("is_category_restricted")
+  allowedCategoryIds   String[] @default([]) @map("allowed_category_ids")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   // Relations
   household Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)

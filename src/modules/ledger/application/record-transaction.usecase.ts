@@ -15,7 +15,11 @@ import {
   type CreateTransactionDto,
   type RecordTransactionResponseDto,
 } from "@/modules/ledger/interface/transaction.dto";
-import { requireMenuAccess } from "@/shared/auth/authorization";
+import {
+  assertCategoryAccess,
+  isCategoryRestrictedMember,
+  requireMenuAccess,
+} from "@/shared/auth/authorization";
 import type { TenantContext } from "@/shared/auth/tenant-context";
 import { ForbiddenError, ValidationError } from "@/shared/domain/errors";
 import { Money } from "@/shared/domain/money";
@@ -102,6 +106,16 @@ export class RecordTransactionUseCase {
       // 5. Resolve category or execute inline quick-add category atomically
       let resolvedCategoryId: string | null = input.categoryId;
       let createdCategoryId: string | null = null;
+
+      if (isCategoryRestrictedMember(ctx)) {
+        if (input.quickAddCategory) {
+          throw new ForbiddenError(
+            "Category-restricted members cannot create new categories",
+            "CATEGORY_ACCESS_DENIED",
+          );
+        }
+        assertCategoryAccess(ctx, resolvedCategoryId);
+      }
 
       if (input.quickAddCategory) {
         const createdCategory = await createQuickAddCategory(

@@ -5,7 +5,9 @@ import {
   type TransactionDto,
 } from "@/modules/ledger/interface/transaction.dto";
 import {
+  assertCategoryAccess,
   canViewMember,
+  getAllowedCategoryIds,
   getVisibleMemberIds,
   requireMenuAccess,
 } from "@/shared/auth/authorization";
@@ -43,6 +45,11 @@ export class ListTransactionsUseCase {
 
     const visibleMemberIds =
       ctx.role === "OWNER" ? undefined : getVisibleMemberIds(ctx);
+    const allowedCategoryIds = getAllowedCategoryIds(ctx);
+
+    if (allowedCategoryIds !== null && query.categoryId !== undefined) {
+      assertCategoryAccess(ctx, query.categoryId);
+    }
 
     const result = await this.ledgerRepository.list(ctx.householdId, {
       periodYm: query.periodYm,
@@ -51,6 +58,7 @@ export class ListTransactionsUseCase {
       accountId: query.accountId,
       memberId: query.memberId,
       visibleMemberIds,
+      allowedCategoryIds: allowedCategoryIds ?? undefined,
       page: query.page,
       limit: query.limit,
     });
@@ -89,6 +97,8 @@ export class GetTransactionUseCase {
         "MEMBER_VISIBILITY_DENIED",
       );
     }
+
+    assertCategoryAccess(ctx, tx.categoryId);
 
     return toTransactionDto(tx);
   }

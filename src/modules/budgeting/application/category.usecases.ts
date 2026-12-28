@@ -11,7 +11,12 @@ import {
   type ListCategoriesQueryDto,
   type UpdateCategoryDto,
 } from "@/modules/budgeting/interface/category.dto";
-import { requireMenuAccess } from "@/shared/auth/authorization";
+import {
+  assertCategoryAccess,
+  getAllowedCategoryIds,
+  requireMenuAccess,
+  requireUnrestrictedBudgetWrite,
+} from "@/shared/auth/authorization";
 import type { TenantContext } from "@/shared/auth/tenant-context";
 import {
   ConflictError,
@@ -26,13 +31,64 @@ export class ListCategoriesUseCase {
     ctx: TenantContext,
     query?: ListCategoriesQueryDto,
   ): Promise<CategoryDto[]> {
-    const categories = await this.categoryRepository.list(ctx.householdId, {
-      type: query?.type,
-      includeArchived: query?.includeArchived ?? false,
-      parentId: query?.parentId,
-    });
+    const allowedCategoryIds = getAllowedCategoryIds(ctx);
 
-    return categories.map(toCategoryDto);
+    if (allowedCategoryIds === null) {
+      const categories = await this.categoryRepository.list(ctx.householdId, {
+        type: query?.type,
+        includeArchived: query?.includeArchived ?? false,
+        parentId: query?.parentId,
+      });
+
+      return categories.map((category) => toCategoryDto(category));
+    }
+
+    if (allowedCategoryIds.length === 0) {
+      return [];
+    }
+
+    const allowedCategories = await this.categoryRepository.list(
+      ctx.householdId,
+      {
+        type: query?.type,
+        includeArchived: query?.includeArchived ?? false,
+        parentId: query?.parentId,
+        ids: allowedCategoryIds,
+      },
+    );
+
+    const allowedIdSet = new Set(allowedCategoryIds);
+    const missingParentIds = Array.from(
+      new Set(
+        allowedCategories
+          .map((c) => c.parentId)
+          .filter(
+            (parentId): parentId is string =>
+              parentId !== null && !allowedIdSet.has(parentId),
+          ),
+      ),
+    );
+
+    const contextParents =
+      missingParentIds.length > 0 && query?.parentId === undefined
+        ? await this.categoryRepository.findByIds(
+            ctx.householdId,
+            missingParentIds,
+          )
+        : [];
+
+    const visibleParents = contextParents.filter(
+      (parent) => (query?.includeArchived ?? false) || parent.isActive,
+    );
+
+    return [
+      ...visibleParents.map((parent) =>
+        toCategoryDto(parent, { isHierarchyContextOnly: true }),
+      ),
+      ...allowedCategories.map((category) =>
+        toCategoryDto(category, { isHierarchyContextOnly: false }),
+      ),
+    ];
   }
 }
 
@@ -51,6 +107,8 @@ export class GetCategoryUseCase {
       throw new NotFoundError("Category not found", "CATEGORY_NOT_FOUND");
     }
 
+    assertCategoryAccess(ctx, category.id);
+
     return toCategoryDto(category);
   }
 }
@@ -63,6 +121,7 @@ export class CreateCategoryUseCase {
     input: CreateCategoryDto,
   ): Promise<CategoryDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
 
     const parent =
       input.parentId !== null
@@ -116,6 +175,7 @@ export class UpdateCategoryUseCase {
     input: UpdateCategoryDto,
   ): Promise<CategoryDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
 
     const existing = await this.categoryRepository.findById(
       ctx.householdId,
@@ -198,6 +258,7 @@ export class ArchiveCategoryUseCase {
     categoryId: string,
   ): Promise<ArchiveCategoryResponseDto> {
     requireMenuAccess(ctx, "budgets");
+    requireUnrestrictedBudgetWrite(ctx);
 
     const existing = await this.categoryRepository.findById(
       ctx.householdId,

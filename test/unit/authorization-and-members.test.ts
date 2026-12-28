@@ -28,6 +28,8 @@ function makeContext(overrides?: Partial<TenantContext>): TenantContext {
     role: "OWNER",
     allowedMenus: [...ALL_MENUS],
     visibleMemberIds: ["owner_a", "spouse_a", "child_a"],
+    isCategoryRestricted: false,
+    allowedCategoryIds: [],
     ...overrides,
   };
 }
@@ -74,6 +76,8 @@ function makeMemberRecord(
       memberId: id,
       allowedMenus: overrides?.allowedMenus ?? ["transactions"],
       visibleMemberIds: overrides?.visibleMemberIds ?? [id],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
       updatedAt: now,
     },
   };
@@ -87,6 +91,7 @@ function createMockRepo(
     findMemberById: vi.fn().mockResolvedValue(null),
     listMembers: vi.fn().mockResolvedValue([]),
     findExistingMemberIds: vi.fn().mockResolvedValue([]),
+    findExistingCategoryIds: vi.fn().mockResolvedValue([]),
     createHouseholdWithOwner: vi.fn(),
     createMember: vi.fn(),
     updateMember: vi.fn(),
@@ -173,6 +178,8 @@ describe("Member CRUD & Permissions Use Cases (unit)", () => {
         password: "Password123!",
         allowedMenus: ["transactions"],
         visibleMemberIds: [],
+        isCategoryRestricted: false,
+        allowedCategoryIds: [],
       }),
     ).rejects.toThrow(ForbiddenError);
 
@@ -182,6 +189,8 @@ describe("Member CRUD & Permissions Use Cases (unit)", () => {
       password: "Password123!",
       allowedMenus: ["transactions"],
       visibleMemberIds: ["owner_a"],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
     });
     expect(repo.findExistingMemberIds).toHaveBeenCalledWith("hh_a", ["owner_a"]);
     expect(result.id).toBe("child_a");
@@ -197,6 +206,8 @@ describe("Member CRUD & Permissions Use Cases (unit)", () => {
         password: "Password123!",
         allowedMenus: ["transactions"],
         visibleMemberIds: [],
+        isCategoryRestricted: false,
+        allowedCategoryIds: [],
       }),
     ).rejects.toThrow(ConflictError);
 
@@ -211,6 +222,8 @@ describe("Member CRUD & Permissions Use Cases (unit)", () => {
         password: "Password123!",
         allowedMenus: ["transactions"],
         visibleMemberIds: ["member_in_household_b"],
+        isCategoryRestricted: false,
+        allowedCategoryIds: [],
       }),
     ).rejects.toThrow(ValidationError);
   });
@@ -298,6 +311,8 @@ describe("Member CRUD & Permissions Use Cases (unit)", () => {
     expect(repo.updateMemberPermissions).toHaveBeenCalledWith("hh_a", "child_a", {
       allowedMenus: ["dashboard", "transactions"],
       visibleMemberIds: ["child_a", "owner_a"],
+      isCategoryRestricted: false,
+      allowedCategoryIds: [],
     });
     expect(result.allowedMenus).toEqual(["dashboard", "transactions"]);
     expect(result.visibleMemberIds).toEqual(["child_a", "owner_a"]);

@@ -57,5 +57,6 @@ export interface MonthlyBudgetRepository {
     householdId: string,
     periodYm: string,
     visibleMemberIds?: readonly string[],
+    allowedCategoryIds?: readonly string[],
   ): Promise<BudgetExpenseEntry[]>;
 }

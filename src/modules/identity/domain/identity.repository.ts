@@ -16,6 +16,8 @@ export interface CreateMemberInput {
   passwordHash: string;
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
 }
 
 export interface UpdateMemberInput {
@@ -26,6 +28,8 @@ export interface UpdateMemberInput {
 export interface UpdateMemberPermissionsInput {
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
 }
 
 export interface IdentityRepository {
@@ -41,6 +45,10 @@ export interface IdentityRepository {
   findExistingMemberIds(
     householdId: string,
     memberIds: readonly string[],
+  ): Promise<string[]>;
+  findExistingCategoryIds(
+    householdId: string,
+    categoryIds: readonly string[],
   ): Promise<string[]>;
   createHouseholdWithOwner(
     input: CreateHouseholdWithOwnerInput,

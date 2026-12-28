@@ -41,10 +41,16 @@ export class LoginUseCase {
       role: record.member.role,
     });
 
-    const allowedMenus =
-      record.member.role === "OWNER"
-        ? [...ALL_MENUS]
-        : (record.permission?.allowedMenus ?? []);
+    const isOwner = record.member.role === "OWNER";
+    const allowedMenus = isOwner
+      ? [...ALL_MENUS]
+      : (record.permission?.allowedMenus ?? []);
+    const isCategoryRestricted = isOwner
+      ? false
+      : (record.permission?.isCategoryRestricted ?? false);
+    const allowedCategoryIds = isCategoryRestricted
+      ? (record.permission?.allowedCategoryIds ?? [])
+      : [];
 
     return {
       accessToken,
@@ -66,6 +72,8 @@ export class LoginUseCase {
         visibleMemberIds: record.permission?.visibleMemberIds ?? [
           record.member.id,
         ],
+        isCategoryRestricted,
+        allowedCategoryIds,
       },
     };
   }

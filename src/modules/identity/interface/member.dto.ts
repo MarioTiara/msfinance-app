@@ -15,6 +15,10 @@ const UniqueMemberIdsSchema = z
   .array(z.string().trim().min(1, "Member ID cannot be empty"))
   .transform((ids): string[] => Array.from(new Set(ids)));
 
+const UniqueCategoryIdsSchema = z
+  .array(z.string().trim().min(1, "Category ID cannot be empty"))
+  .transform((ids): string[] => Array.from(new Set(ids)));
+
 export const CreateMemberSchema = z.object({
   name: z
     .string()
@@ -35,6 +39,8 @@ export const CreateMemberSchema = z.object({
     "transactions",
   ]),
   visibleMemberIds: UniqueMemberIdsSchema.optional().default([]),
+  isCategoryRestricted: z.boolean().optional().default(false),
+  allowedCategoryIds: UniqueCategoryIdsSchema.optional().default([]),
 });
 
 export type CreateMemberDto = z.infer<typeof CreateMemberSchema>;
@@ -59,6 +65,8 @@ export type UpdateMemberDto = z.infer<typeof UpdateMemberSchema>;
 export const UpdateMemberPermissionsSchema = z.object({
   allowedMenus: UniqueMenusSchema,
   visibleMemberIds: UniqueMemberIdsSchema,
+  isCategoryRestricted: z.boolean().optional(),
+  allowedCategoryIds: UniqueCategoryIdsSchema.optional(),
 });
 
 export type UpdateMemberPermissionsDto = z.infer<
@@ -80,6 +88,8 @@ export interface MemberPermissionsDto {
   role: MemberRole;
   allowedMenus: string[];
   visibleMemberIds: string[];
+  isCategoryRestricted: boolean;
+  allowedCategoryIds: string[];
   updatedAt: string | null;
 }
 
@@ -95,16 +105,24 @@ export interface MemberWithPermissionsDto {
   permissions: {
     allowedMenus: string[];
     visibleMemberIds: string[];
+    isCategoryRestricted: boolean;
+    allowedCategoryIds: string[];
   };
 }
 
 export function toMemberWithPermissionsDto(
   record: HouseholdMemberRecord,
 ): MemberWithPermissionsDto {
-  const allowedMenus =
-    record.member.role === "OWNER"
-      ? [...ALL_MENUS]
-      : (record.permission?.allowedMenus ?? []);
+  const isOwner = record.member.role === "OWNER";
+  const allowedMenus = isOwner
+    ? [...ALL_MENUS]
+    : (record.permission?.allowedMenus ?? []);
+  const isCategoryRestricted = isOwner
+    ? false
+    : (record.permission?.isCategoryRestricted ?? false);
+  const allowedCategoryIds = isCategoryRestricted
+    ? (record.permission?.allowedCategoryIds ?? [])
+    : [];
 
   return {
     id: record.member.id,
@@ -120,6 +138,8 @@ export function toMemberWithPermissionsDto(
       visibleMemberIds: record.permission?.visibleMemberIds ?? [
         record.member.id,
       ],
+      isCategoryRestricted,
+      allowedCategoryIds,
     },
   };
 }
@@ -127,10 +147,16 @@ export function toMemberWithPermissionsDto(
 export function toMemberPermissionsDto(
   record: HouseholdMemberRecord,
 ): MemberPermissionsDto {
-  const allowedMenus =
-    record.member.role === "OWNER"
-      ? [...ALL_MENUS]
-      : (record.permission?.allowedMenus ?? []);
+  const isOwner = record.member.role === "OWNER";
+  const allowedMenus = isOwner
+    ? [...ALL_MENUS]
+    : (record.permission?.allowedMenus ?? []);
+  const isCategoryRestricted = isOwner
+    ? false
+    : (record.permission?.isCategoryRestricted ?? false);
+  const allowedCategoryIds = isCategoryRestricted
+    ? (record.permission?.allowedCategoryIds ?? [])
+    : [];
 
   return {
     memberId: record.member.id,
@@ -138,6 +164,8 @@ export function toMemberPermissionsDto(
     role: record.member.role,
     allowedMenus,
     visibleMemberIds: record.permission?.visibleMemberIds ?? [record.member.id],
+    isCategoryRestricted,
+    allowedCategoryIds,
     updatedAt: record.permission?.updatedAt.toISOString() ?? null,
   };
 }

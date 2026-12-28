@@ -53,10 +53,41 @@ export class UpdateMemberPermissionsUseCase {
       }
     }
 
+    const nextIsCategoryRestricted =
+      input.isCategoryRestricted ??
+      target.permission?.isCategoryRestricted ??
+      false;
+    const rawNextCategoryIds =
+      input.allowedCategoryIds ?? target.permission?.allowedCategoryIds ?? [];
+
+    if (rawNextCategoryIds.length > 0) {
+      const validCategoryIds =
+        await this.identityRepository.findExistingCategoryIds(
+          ctx.householdId,
+          rawNextCategoryIds,
+        );
+      if (validCategoryIds.length !== rawNextCategoryIds.length) {
+        throw new ValidationError(
+          "All allowedCategoryIds must belong to your household",
+          [
+            {
+              field: "allowedCategoryIds",
+              message:
+                "One or more category IDs do not exist in your household",
+            },
+          ],
+          "INVALID_ALLOWED_CATEGORIES",
+        );
+      }
+    }
+
     // A member can always view their own records
     const normalizedVisibleIds = Array.from(
       new Set([target.member.id, ...input.visibleMemberIds]),
     );
+    const normalizedCategoryIds = nextIsCategoryRestricted
+      ? rawNextCategoryIds
+      : [];
 
     const updated = await this.identityRepository.updateMemberPermissions(
       ctx.householdId,
@@ -64,6 +95,8 @@ export class UpdateMemberPermissionsUseCase {
       {
         allowedMenus: input.allowedMenus,
         visibleMemberIds: normalizedVisibleIds,
+        isCategoryRestricted: nextIsCategoryRestricted,
+        allowedCategoryIds: normalizedCategoryIds,
       },
     );
 

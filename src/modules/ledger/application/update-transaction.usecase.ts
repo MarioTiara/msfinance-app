@@ -15,7 +15,11 @@ import {
   type TransactionDto,
   type UpdateTransactionDto,
 } from "@/modules/ledger/interface/transaction.dto";
-import { requireMenuAccess } from "@/shared/auth/authorization";
+import {
+  assertCategoryAccess,
+  isCategoryRestrictedMember,
+  requireMenuAccess,
+} from "@/shared/auth/authorization";
 import type { TenantContext } from "@/shared/auth/tenant-context";
 import {
   ForbiddenError,
@@ -62,6 +66,10 @@ export class UpdateTransactionUseCase {
         );
       }
 
+      if (isCategoryRestrictedMember(ctx)) {
+        assertCategoryAccess(ctx, existing.categoryId);
+      }
+
       if (
         input.actualBalance !== undefined &&
         existing.type !== "ADJUSTMENT"
@@ -88,13 +96,22 @@ export class UpdateTransactionUseCase {
       const nextIsSplit = input.isSplit ?? existing.isSplit;
       const nextNote = input.note !== undefined ? input.note : existing.note;
 
-      // Validate accounts if newly set or changed
-      if (nextSourceId !== null && nextSourceId !== existing.accountSourceId) {
+      // Validate accounts if newly set, changed, or member is category-restricted
+      const isRestricted = isCategoryRestrictedMember(ctx);
+      if (isRestricted) {
+        assertCategoryAccess(ctx, nextCategoryId);
+      }
+
+      if (
+        nextSourceId !== null &&
+        (isRestricted || nextSourceId !== existing.accountSourceId)
+      ) {
         await requireUsableAccount(uow, ctx, nextSourceId);
       }
       const nextDestAccount =
         nextDestId !== null &&
-        (nextDestId !== existing.accountDestId ||
+        (isRestricted ||
+          nextDestId !== existing.accountDestId ||
           input.actualBalance !== undefined)
           ? await requireUsableAccount(uow, ctx, nextDestId)
           : null;

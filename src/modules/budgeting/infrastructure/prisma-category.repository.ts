@@ -34,12 +34,17 @@ export class PrismaCategoryRepository implements CategoryRepository {
     householdId: string,
     filter?: ListCategoriesFilter,
   ): Promise<CategoryEntity[]> {
+    if (filter?.ids !== undefined && filter.ids.length === 0) {
+      return [];
+    }
+
     const rows = await prisma.category.findMany({
       where: {
         householdId,
         ...(filter?.type ? { type: filter.type } : {}),
         ...(filter?.includeArchived ? {} : { isActive: true }),
         ...(filter?.parentId !== undefined ? { parentId: filter.parentId } : {}),
+        ...(filter?.ids !== undefined ? { id: { in: [...filter.ids] } } : {}),
       },
       orderBy: [{ type: "asc" }, { parentId: "asc" }, { name: "asc" }],
     });
@@ -58,6 +63,25 @@ export class PrismaCategoryRepository implements CategoryRepository {
       },
     });
     return row ? mapCategory(row) : null;
+  }
+
+  public async findByIds(
+    householdId: string,
+    categoryIds: readonly string[],
+  ): Promise<CategoryEntity[]> {
+    if (categoryIds.length === 0) {
+      return [];
+    }
+
+    const rows = await prisma.category.findMany({
+      where: {
+        householdId,
+        id: { in: [...categoryIds] },
+      },
+      orderBy: [{ type: "asc" }, { name: "asc" }],
+    });
+
+    return rows.map(mapCategory);
   }
 
   public async findDuplicate(
