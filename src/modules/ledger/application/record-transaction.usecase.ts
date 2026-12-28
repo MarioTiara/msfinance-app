@@ -1,0 +1,249 @@
+import type { LedgerRepository } from "@/modules/ledger/domain/ledger.repository";
+import {
+  formatPeriodYm,
+  type AccountBalanceDelta,
+  type TransactionEntity,
+} from "@/modules/ledger/domain/transaction.entity";
+import {
+  computeAdjustmentDelta,
+  computeTransactionBalanceDeltas,
+  mergeBalanceDeltas,
+  validateCoreTransactionRules,
+} from "@/modules/ledger/domain/transaction.rules";
+import {
+  toTransactionDto,
+  type CreateTransactionDto,
+  type RecordTransactionResponseDto,
+} from "@/modules/ledger/interface/transaction.dto";
+import { requireMenuAccess } from "@/shared/auth/authorization";
+import type { TenantContext } from "@/shared/auth/tenant-context";
+import { ForbiddenError, ValidationError } from "@/shared/domain/errors";
+import { Money } from "@/shared/domain/money";
+import {
+  createQuickAddCategory,
+  requireUsableAccount,
+  requireValidCategoryForType,
+} from "./ledger-validation.helper";
+
+export class RecordTransactionUseCase {
+  constructor(private readonly ledgerRepository: LedgerRepository) {}
+
+  public async execute(
+    ctx: TenantContext,
+    input: CreateTransactionDto,
+  ): Promise<RecordTransactionResponseDto> {
+    requireMenuAccess(ctx, "transactions");
+
+    return this.ledgerRepository.runInTransaction(async (uow) => {
+      // 1. Resolve attributed member
+      let targetMemberId = ctx.memberId;
+      if (input.memberId !== undefined && input.memberId !== ctx.memberId) {
+        if (ctx.role !== "OWNER") {
+          throw new ForbiddenError(
+            "Members can only record transactions for themselves",
+            "OWNER_REQUIRED",
+          );
+        }
+        const memberExists = await uow.memberExistsInHousehold(
+          ctx.householdId,
+          input.memberId,
+        );
+        if (!memberExists) {
+          throw new ValidationError(
+            "memberId must belong to your household",
+            [
+              {
+                field: "memberId",
+                message: "Member does not exist in your household",
+              },
+            ],
+            "INVALID_MEMBER",
+          );
+        }
+        targetMemberId = input.memberId;
+      }
+
+      // 2. Validate referenced accounts (existence, active, household scope, visibility)
+      const sourceAccount = input.accountSourceId
+        ? await requireUsableAccount(uow, ctx, input.accountSourceId)
+        : null;
+      const destAccount = input.accountDestId
+        ? await requireUsableAccount(uow, ctx, input.accountDestId)
+        : null;
+
+      // 3. Resolve exact Money amount (compute reconciliation delta for ADJUSTMENT)
+      let resolvedAmount: Money;
+      if (input.type === "ADJUSTMENT") {
+        if (!destAccount) {
+          throw new ValidationError(
+            "ADJUSTMENT transactions require accountDestId",
+            [{ field: "accountDestId", message: "Required for ADJUSTMENT" }],
+          );
+        }
+        resolvedAmount =
+          input.actualBalance !== undefined
+            ? computeAdjustmentDelta(destAccount.balance, input.actualBalance)
+            : (input.amount ?? Money.zero());
+      } else {
+        resolvedAmount = input.amount ?? Money.zero();
+      }
+
+      // 4. Enforce pure domain rules for the transaction type
+      validateCoreTransactionRules({
+        type: input.type,
+        amount: resolvedAmount,
+        accountSourceId: sourceAccount?.id ?? null,
+        accountDestId: destAccount?.id ?? null,
+        adminFee: input.adminFee,
+        isReimbursable: input.isReimbursable,
+        isSplit: input.isSplit,
+      });
+
+      // 5. Resolve category or execute inline quick-add category atomically
+      let resolvedCategoryId: string | null = input.categoryId;
+      let createdCategoryId: string | null = null;
+
+      if (input.quickAddCategory) {
+        const createdCategory = await createQuickAddCategory(
+          uow,
+          ctx.householdId,
+          input.type,
+          input.quickAddCategory,
+        );
+        resolvedCategoryId = createdCategory.id;
+        createdCategoryId = createdCategory.id;
+      } else if (resolvedCategoryId !== null) {
+        if (input.type === "TRANSFER" || input.type === "ADJUSTMENT") {
+          throw new ValidationError(
+            `${input.type} transactions cannot be assigned a budget category`,
+            [
+              {
+                field: "categoryId",
+                message: `Must be null for ${input.type}`,
+              },
+            ],
+          );
+        }
+
+        const expectedCategoryType =
+          input.type === "INCOME" ? "INCOME" : "EXPENSE";
+        await requireValidCategoryForType(
+          uow,
+          ctx.householdId,
+          resolvedCategoryId,
+          expectedCategoryType,
+        );
+      }
+
+      const periodYm = formatPeriodYm(input.date);
+
+      // 6. Create primary transaction record
+      const mainTx = await uow.createTransaction(ctx.householdId, {
+        memberId: targetMemberId,
+        date: input.date,
+        periodYm,
+        type: input.type,
+        amount: resolvedAmount,
+        categoryId: resolvedCategoryId,
+        accountSourceId: sourceAccount?.id ?? null,
+        accountDestId: destAccount?.id ?? null,
+        isReimbursable: input.isReimbursable,
+        isSplit: input.isSplit,
+        note: input.note,
+        createdBy: ctx.memberId,
+      });
+
+      const allDeltas: AccountBalanceDelta[] =
+        computeTransactionBalanceDeltas(mainTx);
+      const companionTransactions: TransactionEntity[] = [];
+
+      // 7. External SAVING -> auto-record companion INCOME (accountDestId = null to avoid double balance credit)
+      if (input.type === "SAVING" && sourceAccount === null) {
+        let incomeCatId: string | null = null;
+        if (input.incomeCategoryId) {
+          const incomeCat = await requireValidCategoryForType(
+            uow,
+            ctx.householdId,
+            input.incomeCategoryId,
+            "INCOME",
+          );
+          incomeCatId = incomeCat.id;
+        }
+
+        const autoIncomeTx = await uow.createTransaction(ctx.householdId, {
+          memberId: targetMemberId,
+          date: input.date,
+          periodYm,
+          type: "INCOME",
+          amount: resolvedAmount,
+          categoryId: incomeCatId,
+          accountSourceId: null,
+          accountDestId: null,
+          isReimbursable: false,
+          isSplit: false,
+          note: input.note
+            ? `[Auto] External saving income: ${input.note}`
+            : "[Auto] External saving income",
+          createdBy: ctx.memberId,
+        });
+        companionTransactions.push(autoIncomeTx);
+      }
+
+      // 8. TRANSFER with adminFee > 0 -> atomically log separate EXPENSE for the fee from accountSource
+      if (
+        input.type === "TRANSFER" &&
+        input.adminFee !== null &&
+        input.adminFee.isPositive() &&
+        sourceAccount !== null
+      ) {
+        let feeCatId: string | null = null;
+        if (input.adminFeeCategoryId) {
+          const feeCat = await requireValidCategoryForType(
+            uow,
+            ctx.householdId,
+            input.adminFeeCategoryId,
+            "EXPENSE",
+          );
+          feeCatId = feeCat.id;
+        }
+
+        const feeExpenseTx = await uow.createTransaction(ctx.householdId, {
+          memberId: targetMemberId,
+          date: input.date,
+          periodYm,
+          type: "EXPENSE",
+          amount: input.adminFee,
+          categoryId: feeCatId,
+          accountSourceId: sourceAccount.id,
+          accountDestId: null,
+          isReimbursable: false,
+          isSplit: false,
+          note: input.note
+            ? `Transfer admin fee: ${input.note}`
+            : "Transfer admin fee",
+          createdBy: ctx.memberId,
+        });
+        companionTransactions.push(feeExpenseTx);
+        allDeltas.push(...computeTransactionBalanceDeltas(feeExpenseTx));
+      }
+
+      // 9. Apply atomic merged account balance updates
+      const mergedDeltas = mergeBalanceDeltas(allDeltas);
+      await uow.applyAccountBalanceDeltas(ctx.householdId, mergedDeltas);
+
+      // 10. Trigger zero-friction Auto-Carryover when an expense hits a new month
+      const hasExpenseImpact =
+        input.type === "EXPENSE" ||
+        companionTransactions.some((tx) => tx.type === "EXPENSE");
+      if (hasExpenseImpact) {
+        await uow.ensureMonthlyBudgetForPeriod(ctx.householdId, periodYm);
+      }
+
+      return {
+        transaction: toTransactionDto(mainTx),
+        companionTransactions: companionTransactions.map(toTransactionDto),
+        createdCategoryId,
+      };
+    });
+  }
+}
