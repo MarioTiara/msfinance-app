@@ -66,9 +66,9 @@
 - [x] Add unit & integration tests verifying auto-carryover cloning, soft-archived category exclusion without altering historical months, and unbudgeted expense calculation
 
 ### Task 2.3: Saving, Emergency Fund & Sinking Funds Ledger (`ledger` / `budgeting`)
-- [ ] Implement Savings & Sinking Fund summary use cases (pocket inflows/Debit, withdrawals/Credit, monthly Net Cashflow, running balance per pocket)
-- [ ] Implement `/api/v1/savings/summary`
-- [ ] Add unit & integration tests for running balances and monthly net cashflow
+- [x] Implement Savings & Sinking Fund summary use cases (pocket inflows/Debit, withdrawals/Credit, monthly Net Cashflow, running balance per pocket)
+- [x] Implement `/api/v1/savings/summary`
+- [x] Add unit & integration tests for running balances and monthly net cashflow
 
 ---
 
