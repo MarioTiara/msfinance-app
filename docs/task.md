@@ -158,12 +158,12 @@
 - [x] Add unit & integration tests verifying insight triggers (including 80%+ budget warning, over-budget, Savings Ratio, DSR), net worth/asset breakdowns, and dashboard aggregations.
 ---
 
-## Section 6: Automation, Notifications & Data Export
+## Section 6: Automation, Notifications
 
 ### Task 6.1: Recurring Transactions Engine (`analytics` + `ledger`)
-- [ ] Implement Recurring Rules CRUD (`WEEKLY`, `MONTHLY`, `YEARLY`), `next_run_date` advancement, `auto_post` vs `confirm-first` execution, and idempotent secured cron runner (`CRON_SECRET`)
-- [ ] Implement `/api/v1/recurring-rules` and `/api/v1/cron/recurring`
-- [ ] Add unit & integration tests verifying scheduling, idempotency, and `CRON_SECRET` protection
+- [x] Implement Recurring Rules CRUD (`WEEKLY`, `MONTHLY`, `YEARLY`), `next_run_date` advancement, `auto_post` vs `confirm-first` execution, and idempotent secured cron runner (`CRON_SECRET`)
+- [x] Implement `/api/v1/recurring-rules` and `/api/v1/cron/recurring`
+- [x] Add unit & integration tests verifying scheduling, idempotency, and `CRON_SECRET` protection
 
 ### Task 6.2: Notification Engine (`analytics`)
 - [ ] Implement Notification repository, in-app inbox endpoints (`/api/v1/notifications`, mark as read), email sender adapter, and secured cron endpoints (`/api/v1/cron/bill-reminders`, `/api/v1/cron/weekly-digest`) covering:
@@ -171,10 +171,6 @@
   - **Bill Due Reminder:** D-3 and D-1 reminders for unpaid `loan_installments` and recurring bills
   - **Weekly Financial Digest:** weekly summary email
 - [ ] Add unit & integration tests verifying alert thresholds and reminder windows
-
-### Task 6.3: Household Data Export (CSV / Excel) (`analytics`)
-- [ ] Implement `/api/v1/export/transactions?format=csv|xlsx&period=YYYY-MM`
-- [ ] Add integration tests verifying household-scoped export (zero cross-tenant leakage & member visibility enforcement)
 
 ---
 
