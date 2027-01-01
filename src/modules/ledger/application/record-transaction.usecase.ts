@@ -195,6 +195,25 @@ export class RecordTransactionUseCase {
       }
 
       const periodYm = formatPeriodYm(input.date);
+      const resolvedFinancialTargetId = input.financialTargetId ?? null;
+
+      if (resolvedFinancialTargetId !== null) {
+        if (coreType !== "SAVING") {
+          throw new ValidationError(
+            "financialTargetId is only supported for SAVING transactions",
+            [
+              {
+                field: "financialTargetId",
+                message: "Only supported when type is SAVING",
+              },
+            ],
+          );
+        }
+        await uow.requireActiveFinancialTarget(
+          ctx.householdId,
+          resolvedFinancialTargetId,
+        );
+      }
 
       // 6. Create primary transaction record
       const mainTx = await uow.createTransaction(ctx.householdId, {
@@ -206,6 +225,7 @@ export class RecordTransactionUseCase {
         categoryId: resolvedCategoryId,
         accountSourceId: sourceAccount?.id ?? null,
         accountDestId: destAccount?.id ?? null,
+        financialTargetId: resolvedFinancialTargetId,
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
         note: input.note,
@@ -289,6 +309,16 @@ export class RecordTransactionUseCase {
       // 9. Apply atomic merged account balance updates
       const mergedDeltas = mergeBalanceDeltas(allDeltas);
       await uow.applyAccountBalanceDeltas(ctx.householdId, mergedDeltas);
+
+      // 9b. Auto-update linked FinancialTarget progress on SAVING
+      if (coreType === "SAVING" && resolvedFinancialTargetId !== null) {
+        await uow.applyFinancialTargetDeltas(ctx.householdId, [
+          {
+            financialTargetId: resolvedFinancialTargetId,
+            delta: resolvedAmount,
+          },
+        ]);
+      }
 
       // 10. Trigger zero-friction Auto-Carryover when an expense hits a new month
       const hasExpenseImpact =

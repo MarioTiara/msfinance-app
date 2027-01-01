@@ -77,6 +77,7 @@ export const CreateTransactionSchema = z
       .optional()
       .default(null),
     accountDestId: z.string().trim().min(1).nullable().optional().default(null),
+    financialTargetId: z.string().trim().min(1).nullable().optional(),
     loanInstallmentId: z.string().trim().min(1).nullable().optional(),
     adminFee: MoneyValueSchema.nullable().optional().default(null),
     adminFeeCategoryId: z
@@ -107,6 +108,13 @@ export const CreateTransactionSchema = z
     }
 
     if (data.type === "DEBT_PAYMENT") {
+      if (data.financialTargetId !== undefined && data.financialTargetId !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["financialTargetId"],
+          message: "financialTargetId is only supported for SAVING transactions",
+        });
+      }
       if (!data.loanInstallmentId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -167,6 +175,18 @@ export const CreateTransactionSchema = z
       });
     }
 
+    if (
+      data.type !== "SAVING" &&
+      data.financialTargetId !== undefined &&
+      data.financialTargetId !== null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["financialTargetId"],
+        message: "financialTargetId is only supported for SAVING transactions",
+      });
+    }
+
     if (data.type === "ADJUSTMENT") {
       if (data.amount === undefined && data.actualBalance === undefined) {
         ctx.addIssue({
@@ -210,6 +230,7 @@ export const UpdateTransactionSchema = z
     categoryId: z.string().trim().min(1).nullable().optional(),
     accountSourceId: z.string().trim().min(1).nullable().optional(),
     accountDestId: z.string().trim().min(1).nullable().optional(),
+    financialTargetId: z.string().trim().min(1).nullable().optional(),
     isReimbursable: z.boolean().optional(),
     isSplit: z.boolean().optional(),
     note: z.string().trim().max(500).nullable().optional(),
@@ -222,6 +243,7 @@ export const UpdateTransactionSchema = z
       data.categoryId !== undefined ||
       data.accountSourceId !== undefined ||
       data.accountDestId !== undefined ||
+      data.financialTargetId !== undefined ||
       data.isReimbursable !== undefined ||
       data.isSplit !== undefined ||
       data.note !== undefined,

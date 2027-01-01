@@ -17,10 +17,15 @@ import type {
   LoanInstallmentEntity,
   LoanStatus,
 } from "@/modules/debt/domain/loan.entity";
+import type { FinancialTargetDelta } from "@/modules/wealth/domain/financial-target.entity";
 import type {
   InvestmentInstrumentType,
   InvestmentWithTransactionEntity,
 } from "@/modules/wealth/domain/investment.entity";
+import {
+  applyFinancialTargetDeltasTx,
+  requireActiveFinancialTargetTx,
+} from "@/modules/wealth/infrastructure/prisma-financial-target.repository";
 import type {
   CreateTransactionLineInput,
   LedgerRepository,
@@ -289,6 +294,7 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
         categoryId: input.categoryId,
         accountSourceId: input.accountSourceId,
         accountDestId: input.accountDestId,
+        financialTargetId: input.financialTargetId ?? null,
         loanInstallmentId: input.loanInstallmentId ?? null,
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
@@ -317,6 +323,9 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
         categoryId: input.categoryId,
         accountSourceId: input.accountSourceId,
         accountDestId: input.accountDestId,
+        ...(input.financialTargetId !== undefined
+          ? { financialTargetId: input.financialTargetId }
+          : {}),
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
         note: input.note,
@@ -618,6 +627,24 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
       accountDestId: row.transaction.accountDestId,
       note: row.transaction.note,
     }));
+  }
+
+  public async requireActiveFinancialTarget(
+    householdId: string,
+    financialTargetId: string,
+  ): Promise<void> {
+    await requireActiveFinancialTargetTx(
+      this.tx,
+      householdId,
+      financialTargetId,
+    );
+  }
+
+  public async applyFinancialTargetDeltas(
+    householdId: string,
+    deltas: readonly FinancialTargetDelta[],
+  ): Promise<void> {
+    await applyFinancialTargetDeltasTx(this.tx, householdId, deltas);
   }
 }
 

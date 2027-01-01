@@ -8,6 +8,7 @@ import {
   toBalanceDeltaDto,
   toTransactionDto,
 } from "@/modules/ledger/interface/transaction.dto";
+import { computeInvestmentTargetDelta } from "@/modules/wealth/domain/financial-target.rules";
 import type { InvestmentRepository } from "@/modules/wealth/domain/investment.repository";
 import {
   assertSafeToDeleteInvestment,
@@ -201,24 +202,12 @@ export class RecordInvestmentUseCase {
         );
       }
 
-      // 3. Validate optional financialTargetId belongs to household
+      // 3. Validate optional financialTargetId belongs to household & is not archived
       if (input.financialTargetId !== null) {
-        const targetExists = await uow.financialTargetExistsInHousehold(
+        await uow.requireActiveFinancialTarget(
           ctx.householdId,
           input.financialTargetId,
         );
-        if (!targetExists) {
-          throw new ValidationError(
-            "financialTargetId does not exist in your household",
-            [
-              {
-                field: "financialTargetId",
-                message: "Financial target not found in your household",
-              },
-            ],
-            "FINANCIAL_TARGET_NOT_FOUND",
-          );
-        }
       }
 
       // 4. For SELL, verify household holds enough units
@@ -261,6 +250,15 @@ export class RecordInvestmentUseCase {
 
       const deltas = computeTransactionBalanceDeltas(transaction);
       await uow.applyAccountBalanceDeltas(ctx.householdId, deltas);
+
+      if (input.financialTargetId !== null) {
+        await uow.applyFinancialTargetDeltas(ctx.householdId, [
+          {
+            financialTargetId: input.financialTargetId,
+            delta: computeInvestmentTargetDelta(trade.action, trade.totalAmount),
+          },
+        ]);
+      }
 
       return {
         investment: toInvestmentRecordDto(investment),
@@ -314,6 +312,18 @@ export class DeleteInvestmentUseCase {
       );
 
       await uow.applyAccountBalanceDeltas(ctx.householdId, rollbackDeltas);
+
+      if (existing.financialTargetId !== null) {
+        await uow.applyFinancialTargetDeltas(ctx.householdId, [
+          {
+            financialTargetId: existing.financialTargetId,
+            delta: computeInvestmentTargetDelta(
+              existing.action,
+              existing.totalAmount,
+            ).negate(),
+          },
+        ]);
+      }
 
       const deleted = await uow.deleteTransactionCascade(
         ctx.householdId,

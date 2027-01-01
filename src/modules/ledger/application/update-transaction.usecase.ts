@@ -15,6 +15,8 @@ import {
   type TransactionDto,
   type UpdateTransactionDto,
 } from "@/modules/ledger/interface/transaction.dto";
+import type { FinancialTargetDelta } from "@/modules/wealth/domain/financial-target.entity";
+import { mergeFinancialTargetDeltas } from "@/modules/wealth/domain/financial-target.rules";
 import {
   assertCategoryAccess,
   isCategoryRestrictedMember,
@@ -80,6 +82,16 @@ export class UpdateTransactionUseCase {
         );
       }
 
+      if (
+        input.financialTargetId !== undefined &&
+        existing.type !== "SAVING"
+      ) {
+        throw new ValidationError(
+          "financialTargetId is only supported when editing SAVING transactions",
+          [{ field: "financialTargetId", message: "Only allowed for SAVING" }],
+        );
+      }
+
       const nextDate = input.date ?? existing.date;
       const nextSourceId =
         input.accountSourceId !== undefined
@@ -91,6 +103,10 @@ export class UpdateTransactionUseCase {
           : existing.accountDestId;
       const nextCategoryId =
         input.categoryId !== undefined ? input.categoryId : existing.categoryId;
+      const nextFinancialTargetId =
+        input.financialTargetId !== undefined
+          ? input.financialTargetId
+          : existing.financialTargetId;
       const nextIsReimbursable =
         input.isReimbursable ?? existing.isReimbursable;
       const nextIsSplit = input.isSplit ?? existing.isSplit;
@@ -175,6 +191,17 @@ export class UpdateTransactionUseCase {
         );
       }
 
+      if (
+        existing.type === "SAVING" &&
+        nextFinancialTargetId !== null &&
+        nextFinancialTargetId !== existing.financialTargetId
+      ) {
+        await uow.requireActiveFinancialTarget(
+          ctx.householdId,
+          nextFinancialTargetId,
+        );
+      }
+
       // Compute forward deltas & net deltas for atomic recalculation
       const forwardDeltas = computeTransactionBalanceDeltas({
         type: existing.type,
@@ -189,6 +216,30 @@ export class UpdateTransactionUseCase {
 
       await uow.applyAccountBalanceDeltas(ctx.householdId, netDeltas);
 
+      // Atomically reconcile FinancialTarget auto-progress on SAVING edit
+      if (existing.type === "SAVING") {
+        const targetDeltas: FinancialTargetDelta[] = [];
+        if (existing.financialTargetId !== null) {
+          targetDeltas.push({
+            financialTargetId: existing.financialTargetId,
+            delta: existing.amount.negate(),
+          });
+        }
+        if (nextFinancialTargetId !== null) {
+          targetDeltas.push({
+            financialTargetId: nextFinancialTargetId,
+            delta: nextAmount,
+          });
+        }
+        const mergedTargetDeltas = mergeFinancialTargetDeltas(targetDeltas);
+        if (mergedTargetDeltas.length > 0) {
+          await uow.applyFinancialTargetDeltas(
+            ctx.householdId,
+            mergedTargetDeltas,
+          );
+        }
+      }
+
       const updated = await uow.updateTransaction(
         ctx.householdId,
         transactionId,
@@ -199,6 +250,7 @@ export class UpdateTransactionUseCase {
           categoryId: nextCategoryId,
           accountSourceId: nextSourceId,
           accountDestId: nextDestId,
+          financialTargetId: nextFinancialTargetId,
           isReimbursable: nextIsReimbursable,
           isSplit: nextIsSplit,
           note: nextNote,

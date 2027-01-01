@@ -108,6 +108,8 @@ function createMockLedgerRepo(
     setCreditCardAvailableLimit: vi.fn(),
     findInvestmentByTransactionId: vi.fn().mockResolvedValue(null),
     listInstrumentInvestments: vi.fn().mockResolvedValue([]),
+    requireActiveFinancialTarget: vi.fn().mockResolvedValue(undefined),
+    applyFinancialTargetDeltas: vi.fn().mockResolvedValue(undefined),
     ...uowOverrides,
   };
 

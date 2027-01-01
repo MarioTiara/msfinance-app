@@ -548,6 +548,9 @@ describe("Wealth Management — Investments & Asset Market Values API (integrati
           memberExistsInHousehold: uow.memberExistsInHousehold.bind(uow),
           financialTargetExistsInHousehold:
             uow.financialTargetExistsInHousehold.bind(uow),
+          requireActiveFinancialTarget:
+            uow.requireActiveFinancialTarget.bind(uow),
+          applyFinancialTargetDeltas: uow.applyFinancialTargetDeltas.bind(uow),
           listInstrumentInvestments: uow.listInstrumentInvestments.bind(uow),
           findInvestmentById: uow.findInvestmentById.bind(uow),
           createInvestmentWithTransaction:

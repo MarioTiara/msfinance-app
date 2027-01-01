@@ -9,6 +9,7 @@ import {
   toBalanceDeltaDto,
   type DeleteTransactionResponseDto,
 } from "@/modules/ledger/interface/transaction.dto";
+import { computeInvestmentTargetDelta } from "@/modules/wealth/domain/financial-target.rules";
 import {
   assertSafeToDeleteInvestment,
   computeNetHeldUnits,
@@ -73,11 +74,16 @@ export class DeleteTransactionUseCase {
         assertCategoryAccess(ctx, existing.categoryId);
       }
 
+      let linkedInvestmentForRollback: Awaited<
+        ReturnType<typeof uow.findInvestmentByTransactionId>
+      > = null;
+
       if (existing.type === "INVEST") {
         const linkedInvestment = await uow.findInvestmentByTransactionId(
           ctx.householdId,
           existing.id,
         );
+        linkedInvestmentForRollback = linkedInvestment;
         if (linkedInvestment) {
           const instrumentRecords = await uow.listInstrumentInvestments(
             ctx.householdId,
@@ -94,6 +100,30 @@ export class DeleteTransactionUseCase {
       );
 
       await uow.applyAccountBalanceDeltas(ctx.householdId, rollbackDeltas);
+
+      // Roll back FinancialTarget auto-progress on SAVING or INVEST deletion
+      if (existing.type === "SAVING" && existing.financialTargetId !== null) {
+        await uow.applyFinancialTargetDeltas(ctx.householdId, [
+          {
+            financialTargetId: existing.financialTargetId,
+            delta: existing.amount.negate(),
+          },
+        ]);
+      } else if (
+        existing.type === "INVEST" &&
+        linkedInvestmentForRollback !== null &&
+        linkedInvestmentForRollback.financialTargetId !== null
+      ) {
+        await uow.applyFinancialTargetDeltas(ctx.householdId, [
+          {
+            financialTargetId: linkedInvestmentForRollback.financialTargetId,
+            delta: computeInvestmentTargetDelta(
+              linkedInvestmentForRollback.action,
+              linkedInvestmentForRollback.totalAmount,
+            ).negate(),
+          },
+        ]);
+      }
 
       const reversedDebtPayment =
         existing.type === "DEBT_PAYMENT"

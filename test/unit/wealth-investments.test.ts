@@ -105,6 +105,8 @@ function createMockInvestmentRepo(
     applyAccountBalanceDeltas: vi.fn().mockResolvedValue(undefined),
     memberExistsInHousehold: vi.fn().mockResolvedValue(true),
     financialTargetExistsInHousehold: vi.fn().mockResolvedValue(true),
+    requireActiveFinancialTarget: vi.fn().mockResolvedValue(undefined),
+    applyFinancialTargetDeltas: vi.fn().mockResolvedValue(undefined),
     listInstrumentInvestments: vi.fn().mockResolvedValue([]),
     findInvestmentById: vi.fn().mockResolvedValue(null),
     createInvestmentWithTransaction: vi.fn(),

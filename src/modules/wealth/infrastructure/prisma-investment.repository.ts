@@ -10,11 +10,16 @@ import type {
   AccountBalanceDelta,
   TransactionEntity,
 } from "@/modules/ledger/domain/transaction.entity";
+import type { FinancialTargetDelta } from "@/modules/wealth/domain/financial-target.entity";
 import type {
   AssetMarketValueEntity,
   InvestmentInstrumentType,
   InvestmentWithTransactionEntity,
 } from "@/modules/wealth/domain/investment.entity";
+import {
+  applyFinancialTargetDeltasTx,
+  requireActiveFinancialTargetTx,
+} from "@/modules/wealth/infrastructure/prisma-financial-target.repository";
 import type {
   CreateInvestmentTxInput,
   InvestmentRepository,
@@ -183,6 +188,24 @@ class PrismaInvestmentUnitOfWork implements InvestmentUnitOfWork {
       select: { id: true },
     });
     return target !== null;
+  }
+
+  public async requireActiveFinancialTarget(
+    householdId: string,
+    financialTargetId: string,
+  ): Promise<void> {
+    await requireActiveFinancialTargetTx(
+      this.tx,
+      householdId,
+      financialTargetId,
+    );
+  }
+
+  public async applyFinancialTargetDeltas(
+    householdId: string,
+    deltas: readonly FinancialTargetDelta[],
+  ): Promise<void> {
+    await applyFinancialTargetDeltasTx(this.tx, householdId, deltas);
   }
 
   public async listInstrumentInvestments(

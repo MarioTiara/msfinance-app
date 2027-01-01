@@ -9,6 +9,7 @@ import type {
   LoanInstallmentEntity,
   LoanStatus,
 } from "@/modules/debt/domain/loan.entity";
+import type { FinancialTargetDelta } from "@/modules/wealth/domain/financial-target.entity";
 import type {
   InvestmentInstrumentType,
   InvestmentWithTransactionEntity,
@@ -47,6 +48,7 @@ export interface CreateTransactionLineInput {
   categoryId: string | null;
   accountSourceId: string | null;
   accountDestId: string | null;
+  financialTargetId?: string | null;
   loanInstallmentId?: string | null;
   isReimbursable: boolean;
   isSplit: boolean;
@@ -76,6 +78,7 @@ export interface UpdateTransactionData {
   categoryId: string | null;
   accountSourceId: string | null;
   accountDestId: string | null;
+  financialTargetId?: string | null;
   isReimbursable: boolean;
   isSplit: boolean;
   note: string | null;
@@ -166,6 +169,14 @@ export interface LedgerUnitOfWork {
     instrumentType: InvestmentInstrumentType,
     tickerOrName: string,
   ): Promise<InvestmentWithTransactionEntity[]>;
+  requireActiveFinancialTarget(
+    householdId: string,
+    financialTargetId: string,
+  ): Promise<void>;
+  applyFinancialTargetDeltas(
+    householdId: string,
+    deltas: readonly FinancialTargetDelta[],
+  ): Promise<void>;
 }
 
 export interface LedgerRepository {

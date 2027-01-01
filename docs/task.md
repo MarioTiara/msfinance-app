@@ -103,16 +103,16 @@
 - [x] Add unit & integration tests verifying stock lot math, balance rollback, and unrealized gain/loss
 
 ### Task 4.2: Derived Liquid Assets, Physical Assets & Net Worth (`wealth`)
-- [ ] Implement **Derived Liquid Assets** live aggregation (`accounts` + `investments × asset_market_values`, never duplicated in assets table)
-- [ ] Implement **Physical Assets** CRUD (`VEHICLE`, `PROPERTY`, `LAND`, `ELECTRONICS`, `PHYSICAL_GOLD`, `OTHER`) with valuation, depreciation/appreciation rates, and annual tax
-- [ ] Implement **Net Worth Summary** (`Total Derived Liquid Assets + Total Physical Assets - Total Remaining Debt`)
-- [ ] Implement `/api/v1/physical-assets` and `/api/v1/wealth/net-worth`
-- [ ] Add unit & integration tests verifying Net Worth accuracy across accounts, investments, physical assets, and remaining debt
+- [x] Implement **Derived Liquid Assets** live aggregation (`accounts` + `investments × asset_market_values`, never duplicated in assets table)
+- [x] Implement **Physical Assets** CRUD (`VEHICLE`, `PROPERTY`, `LAND`, `ELECTRONICS`, `PHYSICAL_GOLD`, `OTHER`) with valuation, depreciation/appreciation rates, and annual tax
+- [x] Implement **Net Worth Summary** (`Total Derived Liquid Assets + Total Physical Assets - Total Remaining Debt`)
+- [x] Implement `/api/v1/physical-assets` and `/api/v1/wealth/net-worth`
+- [x] Add unit & integration tests verifying Net Worth accuracy across accounts, investments, physical assets, and remaining debt
 
 ### Task 4.3: Financial Targets (Goals) & Auto-Progress (`wealth` + `ledger`)
-- [ ] Implement Financial Target CRUD and hook auto-progress updates (`current_amount` & completion %) into atomic `saving`, `invest`, and `physical_asset` mutations (create/edit/delete)
-- [ ] Implement `/api/v1/financial-targets` and `/api/v1/financial-targets/[id]`
-- [ ] Add unit & integration tests verifying auto-progress increments and rollbacks
+- [x] Implement Financial Target CRUD and hook auto-progress updates (`current_amount` & completion %) into atomic `saving`, `invest`, and `physical_asset` mutations (create/edit/delete)
+- [x] Implement `/api/v1/financial-targets` and `/api/v1/financial-targets/[id]`
+- [x] Add unit & integration tests verifying auto-progress increments and rollbacks
 
 ### Task 4.4: Event / Project Budgets (RAB) (`wealth` + `ledger`)
 - [ ] Implement Event Budget (`Planned` vs `Actual` line items, funding source) and hook `event_budget_id` / `event_budget_item_id` into Ledger without distorting regular monthly expense averages

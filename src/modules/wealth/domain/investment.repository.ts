@@ -4,6 +4,7 @@ import type {
   TransactionEntity,
 } from "@/modules/ledger/domain/transaction.entity";
 import type { Money } from "@/shared/domain/money";
+import type { FinancialTargetDelta } from "./financial-target.entity";
 import type {
   AssetMarketValueEntity,
   InvestmentAction,
@@ -54,6 +55,14 @@ export interface InvestmentUnitOfWork {
     householdId: string,
     financialTargetId: string,
   ): Promise<boolean>;
+  requireActiveFinancialTarget(
+    householdId: string,
+    financialTargetId: string,
+  ): Promise<void>;
+  applyFinancialTargetDeltas(
+    householdId: string,
+    deltas: readonly FinancialTargetDelta[],
+  ): Promise<void>;
   listInstrumentInvestments(
     householdId: string,
     instrumentType: InvestmentInstrumentType,
