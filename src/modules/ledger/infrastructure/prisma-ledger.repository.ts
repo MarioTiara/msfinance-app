@@ -2,6 +2,8 @@ import {
   Prisma,
   type Account,
   type Category,
+  type Loan,
+  type LoanInstallment,
   type Transaction,
 } from "@prisma/client";
 import type { AccountEntity } from "@/modules/budgeting/domain/account.entity";
@@ -11,11 +13,17 @@ import type {
 } from "@/modules/budgeting/domain/category.entity";
 import { ensureMonthlyBudgetAutoCarryoverTx } from "@/modules/budgeting/infrastructure/prisma-monthly-budget.repository";
 import type {
+  LoanEntity,
+  LoanInstallmentEntity,
+  LoanStatus,
+} from "@/modules/debt/domain/loan.entity";
+import type {
   CreateTransactionLineInput,
   LedgerRepository,
   LedgerUnitOfWork,
   ListTransactionsFilter,
   ListTransactionsResult,
+  LoanInstallmentWithLoan,
   QuickAddCategoryData,
   UpdateTransactionData,
 } from "@/modules/ledger/domain/ledger.repository";
@@ -24,7 +32,7 @@ import type {
   TransactionEntity,
 } from "@/modules/ledger/domain/transaction.entity";
 import { prisma, type PrismaTransactionClient } from "@/shared/db/prisma";
-import { NotFoundError } from "@/shared/domain/errors";
+import { ConflictError, NotFoundError } from "@/shared/domain/errors";
 import { Money } from "@/shared/domain/money";
 
 function mapAccount(row: Account): AccountEntity {
@@ -88,6 +96,49 @@ function mapTransaction(row: Transaction): TransactionEntity {
     note: row.note,
     createdBy: row.createdBy,
     updatedBy: row.updatedBy,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapLoan(row: Loan): LoanEntity {
+  return {
+    id: row.id,
+    householdId: row.householdId,
+    accountId: row.accountId,
+    categoryId: row.categoryId,
+    name: row.name,
+    type: row.type,
+    paymentScheme: row.paymentScheme,
+    principalAmount: Money.fromDecimalLike(row.principalAmount),
+    totalPayable: Money.fromDecimalLike(row.totalPayable),
+    remainingPrincipal: Money.fromDecimalLike(row.remainingPrincipal),
+    tenorMonth: row.tenorMonth,
+    installmentAmount: Money.fromDecimalLike(row.installmentAmount),
+    interestRate:
+      row.interestRate !== null
+        ? Money.fromDecimalLike(row.interestRate).toDecimalString()
+        : null,
+    dueDay: row.dueDay,
+    status: row.status,
+    startDate: row.startDate,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapLoanInstallment(row: LoanInstallment): LoanInstallmentEntity {
+  return {
+    id: row.id,
+    householdId: row.householdId,
+    loanId: row.loanId,
+    installmentNo: row.installmentNo,
+    dueDate: row.dueDate,
+    principalAmount: Money.fromDecimalLike(row.principalAmount),
+    interestAmount: Money.fromDecimalLike(row.interestAmount),
+    totalAmount: Money.fromDecimalLike(row.totalAmount),
+    status: row.status,
+    paidAt: row.paidAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -234,6 +285,7 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
         categoryId: input.categoryId,
         accountSourceId: input.accountSourceId,
         accountDestId: input.accountDestId,
+        loanInstallmentId: input.loanInstallmentId ?? null,
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
         note: input.note,
@@ -293,6 +345,192 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
     periodYm: string,
   ): Promise<void> {
     await ensureMonthlyBudgetAutoCarryoverTx(this.tx, householdId, periodYm);
+  }
+
+  public async findLoanInstallmentWithLoan(
+    householdId: string,
+    installmentId: string,
+  ): Promise<LoanInstallmentWithLoan | null> {
+    const row = await this.tx.loanInstallment.findFirst({
+      where: {
+        id: installmentId,
+        householdId,
+      },
+      include: {
+        loan: true,
+      },
+    });
+
+    if (!row || row.loan.householdId !== householdId) {
+      return null;
+    }
+
+    const unpaidInstallmentsCount = await this.tx.loanInstallment.count({
+      where: {
+        householdId,
+        loanId: row.loanId,
+        status: "UNPAID",
+      },
+    });
+
+    return {
+      installment: mapLoanInstallment(row),
+      loan: mapLoan(row.loan),
+      unpaidInstallmentsCount,
+    };
+  }
+
+  public async markLoanInstallmentPaid(
+    householdId: string,
+    installmentId: string,
+    paidAt: Date,
+  ): Promise<LoanInstallmentEntity> {
+    const result = await this.tx.loanInstallment.updateMany({
+      where: {
+        id: installmentId,
+        householdId,
+        status: "UNPAID",
+      },
+      data: {
+        status: "PAID",
+        paidAt,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new ConflictError(
+        "This loan installment has already been paid",
+        "INSTALLMENT_ALREADY_PAID",
+      );
+    }
+
+    const updated = await this.tx.loanInstallment.findFirst({
+      where: {
+        id: installmentId,
+        householdId,
+      },
+    });
+    if (!updated) {
+      throw new NotFoundError(
+        "Loan installment not found",
+        "INSTALLMENT_NOT_FOUND",
+      );
+    }
+
+    return mapLoanInstallment(updated);
+  }
+
+  public async markLoanInstallmentUnpaid(
+    householdId: string,
+    installmentId: string,
+  ): Promise<LoanInstallmentEntity> {
+    const result = await this.tx.loanInstallment.updateMany({
+      where: {
+        id: installmentId,
+        householdId,
+      },
+      data: {
+        status: "UNPAID",
+        paidAt: null,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new NotFoundError(
+        "Loan installment not found during rollback",
+        "INSTALLMENT_NOT_FOUND",
+      );
+    }
+
+    const updated = await this.tx.loanInstallment.findFirst({
+      where: {
+        id: installmentId,
+        householdId,
+      },
+    });
+    if (!updated) {
+      throw new NotFoundError(
+        "Loan installment not found during rollback",
+        "INSTALLMENT_NOT_FOUND",
+      );
+    }
+
+    return mapLoanInstallment(updated);
+  }
+
+  public async updateLoanRemainingAndStatus(
+    householdId: string,
+    loanId: string,
+    remainingPrincipal: Money,
+    status: LoanStatus,
+  ): Promise<LoanEntity> {
+    const result = await this.tx.loan.updateMany({
+      where: {
+        id: loanId,
+        householdId,
+      },
+      data: {
+        remainingPrincipal: new Prisma.Decimal(
+          remainingPrincipal.toDecimalString(),
+        ),
+        status,
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new NotFoundError("Loan not found", "LOAN_NOT_FOUND");
+    }
+
+    const updated = await this.tx.loan.findFirst({
+      where: {
+        id: loanId,
+        householdId,
+      },
+    });
+    if (!updated) {
+      throw new NotFoundError("Loan not found", "LOAN_NOT_FOUND");
+    }
+
+    return mapLoan(updated);
+  }
+
+  public async setCreditCardAvailableLimit(
+    householdId: string,
+    accountId: string,
+    availableLimit: Money,
+  ): Promise<AccountEntity> {
+    const result = await this.tx.account.updateMany({
+      where: {
+        id: accountId,
+        householdId,
+        type: "CREDIT_CARD",
+      },
+      data: {
+        availableLimit: new Prisma.Decimal(availableLimit.toDecimalString()),
+      },
+    });
+
+    if (result.count !== 1) {
+      throw new NotFoundError(
+        "Credit card account not found during limit update",
+        "CREDIT_CARD_ACCOUNT_NOT_FOUND",
+      );
+    }
+
+    const updated = await this.tx.account.findFirst({
+      where: {
+        id: accountId,
+        householdId,
+      },
+    });
+    if (!updated) {
+      throw new NotFoundError(
+        "Credit card account not found during limit update",
+        "CREDIT_CARD_ACCOUNT_NOT_FOUND",
+      );
+    }
+
+    return mapAccount(updated);
   }
 }
 

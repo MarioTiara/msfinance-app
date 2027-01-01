@@ -75,22 +75,22 @@
 ## Section 3: Debt & Loan Engine (Fixed & Credit Card)
 
 ### Task 3.1: Loan Creation & Installment Auto-Generator (`debt`)
-- [ ] Implement Loan domain entities, installment auto-generator (exact `Decimal` rounding), and Prisma repositories for:
+- [x] Implement Loan domain entities, installment auto-generator (exact `Decimal` rounding), and Prisma repositories for:
   - **Fixed Rate Loan:** generates `N` (`tenor_month`) `loan_installments` (`principal / tenor` & `(total_payable - principal) / tenor`)
   - **Credit Card — Full:** generates 1 installment and deducts `available_limit` on linked CC account
   - **Credit Card — Installment:** generates `N` installments (`principal / tenor`) and deducts total principal from `available_limit`
-- [ ] Implement `/api/v1/loans` (`GET`, `POST`) and `/api/v1/loans/[id]` (`GET`, `PATCH`)
-- [ ] Add unit & integration tests verifying installment math and CC `available_limit` deduction
+- [x] Implement `/api/v1/loans` (`GET`, `POST`) and `/api/v1/loans/[id]` (`GET`, `PATCH`)
+- [x] Add unit & integration tests verifying installment math and CC `available_limit` deduction
 
 ### Task 3.2: Debt Payment Transaction Integration (`debt` + `ledger`)
-- [ ] Integrate atomic `debt_payment` handler into Ledger ACID orchestration:
+- [x] Integrate atomic `debt_payment` handler into Ledger ACID orchestration:
   - Marks `loan_installment` as `PAID` with `paid_at`
   - Deducts `account_source` balance and reduces `remaining_principal` (auto-marks Loan `PAID_OFF` when all installments paid)
   - Restores Credit Card `available_limit` when paying a CC loan
   - Updates linked bill category actuals in `MonthlyBudget`
   - Full atomic rollback if `debt_payment` transaction is deleted
-- [ ] Implement `/api/v1/loans/[id]/installments/[installmentId]/pay` (and unified support via `/api/v1/transactions`)
-- [ ] Add unit & integration tests verifying payment flow, CC limit restoration, and rollback on delete
+- [x] Implement `/api/v1/loans/[id]/installments/[installmentId]/pay` (and unified support via `/api/v1/transactions`)
+- [x] Add unit & integration tests verifying payment flow, CC limit restoration, and rollback on delete
 
 ---
 

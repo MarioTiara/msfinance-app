@@ -28,6 +28,7 @@ import {
   requireUsableAccount,
   requireValidCategoryForType,
 } from "./ledger-validation.helper";
+import { executeDebtPaymentInUow } from "./debt-payment.helper";
 
 export class RecordTransactionUseCase {
   constructor(private readonly ledgerRepository: LedgerRepository) {}
@@ -37,6 +38,50 @@ export class RecordTransactionUseCase {
     input: CreateTransactionDto,
   ): Promise<RecordTransactionResponseDto> {
     requireMenuAccess(ctx, "transactions");
+
+    if (input.type === "DEBT_PAYMENT") {
+      requireMenuAccess(ctx, "debt");
+
+      if (!input.loanInstallmentId) {
+        throw new ValidationError(
+          "loanInstallmentId is required for DEBT_PAYMENT",
+          [{ field: "loanInstallmentId", message: "Required for DEBT_PAYMENT" }],
+        );
+      }
+      if (!input.accountSourceId) {
+        throw new ValidationError(
+          "accountSourceId is required for DEBT_PAYMENT",
+          [{ field: "accountSourceId", message: "Required for DEBT_PAYMENT" }],
+        );
+      }
+
+      const loanInstallmentId = input.loanInstallmentId;
+      const accountSourceId = input.accountSourceId;
+
+      return this.ledgerRepository.runInTransaction(async (uow) => {
+        const debtResult = await executeDebtPaymentInUow(uow, ctx, {
+          loanInstallmentId,
+          accountSourceId,
+          amount: input.amount ?? null,
+          date: input.date,
+          categoryId: input.categoryId,
+          memberId: input.memberId,
+          note: input.note,
+        });
+
+        return {
+          transaction: debtResult.transaction,
+          companionTransactions: [],
+          createdCategoryId: null,
+          debtPayment: {
+            loan: debtResult.loan,
+            installment: debtResult.installment,
+          },
+        };
+      });
+    }
+
+    const coreType = input.type;
 
     return this.ledgerRepository.runInTransaction(async (uow) => {
       // 1. Resolve attributed member
@@ -94,7 +139,7 @@ export class RecordTransactionUseCase {
 
       // 4. Enforce pure domain rules for the transaction type
       validateCoreTransactionRules({
-        type: input.type,
+        type: coreType,
         amount: resolvedAmount,
         accountSourceId: sourceAccount?.id ?? null,
         accountDestId: destAccount?.id ?? null,
@@ -121,26 +166,26 @@ export class RecordTransactionUseCase {
         const createdCategory = await createQuickAddCategory(
           uow,
           ctx.householdId,
-          input.type,
+          coreType,
           input.quickAddCategory,
         );
         resolvedCategoryId = createdCategory.id;
         createdCategoryId = createdCategory.id;
       } else if (resolvedCategoryId !== null) {
-        if (input.type === "TRANSFER" || input.type === "ADJUSTMENT") {
+        if (coreType === "TRANSFER" || coreType === "ADJUSTMENT") {
           throw new ValidationError(
-            `${input.type} transactions cannot be assigned a budget category`,
+            `${coreType} transactions cannot be assigned a budget category`,
             [
               {
                 field: "categoryId",
-                message: `Must be null for ${input.type}`,
+                message: `Must be null for ${coreType}`,
               },
             ],
           );
         }
 
         const expectedCategoryType =
-          input.type === "INCOME" ? "INCOME" : "EXPENSE";
+          coreType === "INCOME" ? "INCOME" : "EXPENSE";
         await requireValidCategoryForType(
           uow,
           ctx.householdId,
@@ -156,7 +201,7 @@ export class RecordTransactionUseCase {
         memberId: targetMemberId,
         date: input.date,
         periodYm,
-        type: input.type,
+        type: coreType,
         amount: resolvedAmount,
         categoryId: resolvedCategoryId,
         accountSourceId: sourceAccount?.id ?? null,

@@ -253,6 +253,16 @@ export function computeTransactionBalanceDeltas(
       break;
     }
 
+    case "DEBT_PAYMENT": {
+      if (tx.accountSourceId) {
+        deltas.push({
+          accountId: tx.accountSourceId,
+          delta: tx.amount.negate(),
+        });
+      }
+      break;
+    }
+
     default:
       break;
   }

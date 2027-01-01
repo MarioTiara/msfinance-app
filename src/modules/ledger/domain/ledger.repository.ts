@@ -4,10 +4,15 @@ import type {
   CategoryType,
   IncomeClass,
 } from "@/modules/budgeting/domain/category.entity";
+import type {
+  LoanEntity,
+  LoanInstallmentEntity,
+  LoanStatus,
+} from "@/modules/debt/domain/loan.entity";
 import type { Money } from "@/shared/domain/money";
 import type {
   AccountBalanceDelta,
-  CoreTransactionType,
+  RecordableTransactionType,
   TransactionEntity,
   TransactionType,
 } from "./transaction.entity";
@@ -33,15 +38,22 @@ export interface CreateTransactionLineInput {
   memberId: string;
   date: Date;
   periodYm: string;
-  type: CoreTransactionType;
+  type: RecordableTransactionType;
   amount: Money;
   categoryId: string | null;
   accountSourceId: string | null;
   accountDestId: string | null;
+  loanInstallmentId?: string | null;
   isReimbursable: boolean;
   isSplit: boolean;
   note: string | null;
   createdBy: string;
+}
+
+export interface LoanInstallmentWithLoan {
+  installment: LoanInstallmentEntity;
+  loan: LoanEntity;
+  unpaidInstallmentsCount: number;
 }
 
 export interface QuickAddCategoryData {
@@ -117,6 +129,30 @@ export interface LedgerUnitOfWork {
     householdId: string,
     periodYm: string,
   ): Promise<void>;
+  findLoanInstallmentWithLoan(
+    householdId: string,
+    installmentId: string,
+  ): Promise<LoanInstallmentWithLoan | null>;
+  markLoanInstallmentPaid(
+    householdId: string,
+    installmentId: string,
+    paidAt: Date,
+  ): Promise<LoanInstallmentEntity>;
+  markLoanInstallmentUnpaid(
+    householdId: string,
+    installmentId: string,
+  ): Promise<LoanInstallmentEntity>;
+  updateLoanRemainingAndStatus(
+    householdId: string,
+    loanId: string,
+    remainingPrincipal: Money,
+    status: LoanStatus,
+  ): Promise<LoanEntity>;
+  setCreditCardAvailableLimit(
+    householdId: string,
+    accountId: string,
+    availableLimit: Money,
+  ): Promise<AccountEntity>;
 }
 
 export interface LedgerRepository {

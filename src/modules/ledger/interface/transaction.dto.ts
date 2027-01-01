@@ -3,9 +3,13 @@ import {
   CATEGORY_TYPES,
   INCOME_CLASSES,
 } from "@/modules/budgeting/domain/category.entity";
+import type {
+  DebtPaymentLoanSnapshotDto,
+  LoanInstallmentDto,
+} from "@/modules/debt/interface/loan.dto";
 import {
   ALL_TRANSACTION_TYPES,
-  CORE_TRANSACTION_TYPES,
+  RECORDABLE_TRANSACTION_TYPES,
   type AccountBalanceDelta,
   type TransactionEntity,
   type TransactionType,
@@ -59,7 +63,7 @@ export type QuickAddCategoryDto = z.infer<typeof QuickAddCategorySchema>;
 export const CreateTransactionSchema = z
   .object({
     date: DateInputSchema.optional().default(() => new Date()),
-    type: z.enum(CORE_TRANSACTION_TYPES),
+    type: z.enum(RECORDABLE_TRANSACTION_TYPES),
     amount: MoneyValueSchema.optional(),
     actualBalance: MoneyValueSchema.optional(),
     memberId: z.string().trim().min(1).optional(),
@@ -73,6 +77,7 @@ export const CreateTransactionSchema = z
       .optional()
       .default(null),
     accountDestId: z.string().trim().min(1).nullable().optional().default(null),
+    loanInstallmentId: z.string().trim().min(1).nullable().optional(),
     adminFee: MoneyValueSchema.nullable().optional().default(null),
     adminFeeCategoryId: z
       .string()
@@ -98,6 +103,67 @@ export const CreateTransactionSchema = z
         code: z.ZodIssueCode.custom,
         path: ["quickAddCategory"],
         message: "Provide either categoryId or quickAddCategory, not both",
+      });
+    }
+
+    if (data.type === "DEBT_PAYMENT") {
+      if (!data.loanInstallmentId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["loanInstallmentId"],
+          message: "loanInstallmentId is required for DEBT_PAYMENT",
+        });
+      }
+      if (!data.accountSourceId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["accountSourceId"],
+          message: "accountSourceId is required for DEBT_PAYMENT",
+        });
+      }
+      if (data.accountDestId !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["accountDestId"],
+          message: "accountDestId must be null for DEBT_PAYMENT",
+        });
+      }
+      if (data.actualBalance !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["actualBalance"],
+          message: "actualBalance is only supported for ADJUSTMENT",
+        });
+      }
+      if (data.quickAddCategory !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["quickAddCategory"],
+          message: "quickAddCategory is not supported for DEBT_PAYMENT",
+        });
+      }
+      if (data.adminFee !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["adminFee"],
+          message: "adminFee is only supported for TRANSFER",
+        });
+      }
+      if (data.isReimbursable || data.isSplit) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["isReimbursable"],
+          message: "isReimbursable and isSplit are only supported for EXPENSE",
+        });
+      }
+      return;
+    }
+
+    if (data.loanInstallmentId !== undefined && data.loanInstallmentId !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["loanInstallmentId"],
+        message: "loanInstallmentId is only supported for DEBT_PAYMENT",
       });
     }
 
@@ -210,16 +276,23 @@ export interface BalanceDeltaDto {
   delta: string;
 }
 
+export interface DebtPaymentResultSnapshotDto {
+  loan: DebtPaymentLoanSnapshotDto;
+  installment: LoanInstallmentDto;
+}
+
 export interface RecordTransactionResponseDto {
   transaction: TransactionDto;
   companionTransactions: TransactionDto[];
   createdCategoryId: string | null;
+  debtPayment?: DebtPaymentResultSnapshotDto;
 }
 
 export interface DeleteTransactionResponseDto {
   deleted: true;
   id: string;
   reversedDeltas: BalanceDeltaDto[];
+  reversedDebtPayment?: DebtPaymentResultSnapshotDto;
 }
 
 export function toTransactionDto(entity: TransactionEntity): TransactionDto {

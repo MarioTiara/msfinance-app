@@ -1,3 +1,4 @@
+import { rollbackDebtPaymentInUow } from "./debt-payment.helper";
 import type { LedgerRepository } from "@/modules/ledger/domain/ledger.repository";
 import { isCoreTransactionType } from "@/modules/ledger/domain/transaction.entity";
 import {
@@ -37,12 +38,19 @@ export class DeleteTransactionUseCase {
         throw new NotFoundError("Transaction not found", "TRANSACTION_NOT_FOUND");
       }
 
-      if (!isCoreTransactionType(existing.type)) {
+      if (
+        !isCoreTransactionType(existing.type) &&
+        existing.type !== "DEBT_PAYMENT"
+      ) {
         throw new ValidationError(
           `Deleting ${existing.type} transactions is not supported via this endpoint`,
           [],
           "UNSUPPORTED_TRANSACTION_TYPE",
         );
+      }
+
+      if (existing.type === "DEBT_PAYMENT") {
+        requireMenuAccess(ctx, "debt");
       }
 
       if (ctx.role !== "OWNER" && existing.memberId !== ctx.memberId) {
@@ -60,6 +68,11 @@ export class DeleteTransactionUseCase {
 
       await uow.applyAccountBalanceDeltas(ctx.householdId, rollbackDeltas);
 
+      const reversedDebtPayment =
+        existing.type === "DEBT_PAYMENT"
+          ? await rollbackDebtPaymentInUow(uow, ctx, existing)
+          : undefined;
+
       const deleted = await uow.deleteTransaction(
         ctx.householdId,
         transactionId,
@@ -72,6 +85,7 @@ export class DeleteTransactionUseCase {
         deleted: true,
         id: transactionId,
         reversedDeltas: rollbackDeltas.map(toBalanceDeltaDto),
+        ...(reversedDebtPayment !== undefined ? { reversedDebtPayment } : {}),
       };
     });
   }

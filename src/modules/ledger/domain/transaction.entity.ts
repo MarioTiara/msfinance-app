@@ -10,6 +10,18 @@ export const CORE_TRANSACTION_TYPES = [
 
 export type CoreTransactionType = (typeof CORE_TRANSACTION_TYPES)[number];
 
+export const RECORDABLE_TRANSACTION_TYPES = [
+  "INCOME",
+  "EXPENSE",
+  "SAVING",
+  "TRANSFER",
+  "ADJUSTMENT",
+  "DEBT_PAYMENT",
+] as const;
+
+export type RecordableTransactionType =
+  (typeof RECORDABLE_TRANSACTION_TYPES)[number];
+
 export const ALL_TRANSACTION_TYPES = [
   "INCOME",
   "EXPENSE",
