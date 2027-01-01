@@ -9,6 +9,10 @@ import type {
   LoanInstallmentEntity,
   LoanStatus,
 } from "@/modules/debt/domain/loan.entity";
+import type {
+  InvestmentInstrumentType,
+  InvestmentWithTransactionEntity,
+} from "@/modules/wealth/domain/investment.entity";
 import type { Money } from "@/shared/domain/money";
 import type {
   AccountBalanceDelta,
@@ -153,6 +157,15 @@ export interface LedgerUnitOfWork {
     accountId: string,
     availableLimit: Money,
   ): Promise<AccountEntity>;
+  findInvestmentByTransactionId(
+    householdId: string,
+    transactionId: string,
+  ): Promise<InvestmentWithTransactionEntity | null>;
+  listInstrumentInvestments(
+    householdId: string,
+    instrumentType: InvestmentInstrumentType,
+    tickerOrName: string,
+  ): Promise<InvestmentWithTransactionEntity[]>;
 }
 
 export interface LedgerRepository {

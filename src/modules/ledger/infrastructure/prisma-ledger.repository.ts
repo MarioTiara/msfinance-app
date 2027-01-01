@@ -18,6 +18,10 @@ import type {
   LoanStatus,
 } from "@/modules/debt/domain/loan.entity";
 import type {
+  InvestmentInstrumentType,
+  InvestmentWithTransactionEntity,
+} from "@/modules/wealth/domain/investment.entity";
+import type {
   CreateTransactionLineInput,
   LedgerRepository,
   LedgerUnitOfWork,
@@ -531,6 +535,89 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
     }
 
     return mapAccount(updated);
+  }
+
+  public async findInvestmentByTransactionId(
+    householdId: string,
+    transactionId: string,
+  ): Promise<InvestmentWithTransactionEntity | null> {
+    const row = await this.tx.investment.findFirst({
+      where: {
+        householdId,
+        transactionId,
+      },
+      include: {
+        transaction: true,
+      },
+    });
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      id: row.id,
+      householdId: row.householdId,
+      transactionId: row.transactionId,
+      instrumentType: row.instrumentType,
+      tickerOrName: row.tickerOrName,
+      action: row.action,
+      units: row.units.toFixed(4),
+      unitPrice: Money.fromDecimalLike(row.unitPrice),
+      fee: Money.fromDecimalLike(row.fee),
+      totalAmount: Money.fromDecimalLike(row.totalAmount),
+      financialTargetId: row.financialTargetId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      transactionDate: row.transaction.date,
+      periodYm: row.transaction.periodYm,
+      memberId: row.transaction.memberId,
+      accountSourceId: row.transaction.accountSourceId,
+      accountDestId: row.transaction.accountDestId,
+      note: row.transaction.note,
+    };
+  }
+
+  public async listInstrumentInvestments(
+    householdId: string,
+    instrumentType: InvestmentInstrumentType,
+    tickerOrName: string,
+  ): Promise<InvestmentWithTransactionEntity[]> {
+    const rows = await this.tx.investment.findMany({
+      where: {
+        householdId,
+        instrumentType,
+        tickerOrName: {
+          equals: tickerOrName,
+          mode: "insensitive",
+        },
+      },
+      include: {
+        transaction: true,
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      householdId: row.householdId,
+      transactionId: row.transactionId,
+      instrumentType: row.instrumentType,
+      tickerOrName: row.tickerOrName,
+      action: row.action,
+      units: row.units.toFixed(4),
+      unitPrice: Money.fromDecimalLike(row.unitPrice),
+      fee: Money.fromDecimalLike(row.fee),
+      totalAmount: Money.fromDecimalLike(row.totalAmount),
+      financialTargetId: row.financialTargetId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      transactionDate: row.transaction.date,
+      periodYm: row.transaction.periodYm,
+      memberId: row.transaction.memberId,
+      accountSourceId: row.transaction.accountSourceId,
+      accountDestId: row.transaction.accountDestId,
+      note: row.transaction.note,
+    }));
   }
 }
 

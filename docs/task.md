@@ -97,10 +97,10 @@
 ## Section 4: Wealth Management (Investments, Assets, Targets & Event RAB)
 
 ### Task 4.1: Investments (`invest`) & Asset Market Value (`wealth` + `ledger`)
-- [ ] Implement `invest` Buy/Sell transactions (`STOCK`, `REKSADANA`, `GOLD_DIGITAL`, `DEPOSITO`, `BOND`, `OTHER`) with Indonesian Stock formula (`purchase_amount = lots × 100 × price + transaction_fee`) and atomic wallet balance update/rollback
-- [ ] Implement manual `asset_market_values` CRUD and portfolio current value + unrealized gain/loss calculation
-- [ ] Implement `/api/v1/investments` and `/api/v1/asset-market-values`
-- [ ] Add unit & integration tests verifying stock lot math, balance rollback, and unrealized gain/loss
+- [x] Implement `invest` Buy/Sell transactions (`STOCK`, `REKSADANA`, `GOLD_DIGITAL`, `DEPOSITO`, `BOND`, `OTHER`) with Indonesian Stock formula (`purchase_amount = lots × 100 × price + transaction_fee`) and atomic wallet balance update/rollback
+- [x] Implement manual `asset_market_values` CRUD and portfolio current value + unrealized gain/loss calculation
+- [x] Implement `/api/v1/investments` and `/api/v1/asset-market-values`
+- [x] Add unit & integration tests verifying stock lot math, balance rollback, and unrealized gain/loss
 
 ### Task 4.2: Derived Liquid Assets, Physical Assets & Net Worth (`wealth`)
 - [ ] Implement **Derived Liquid Assets** live aggregation (`accounts` + `investments × asset_market_values`, never duplicated in assets table)

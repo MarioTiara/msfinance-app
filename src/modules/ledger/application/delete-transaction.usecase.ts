@@ -10,6 +10,10 @@ import {
   type DeleteTransactionResponseDto,
 } from "@/modules/ledger/interface/transaction.dto";
 import {
+  assertSafeToDeleteInvestment,
+  computeNetHeldUnits,
+} from "@/modules/wealth/domain/investment.rules";
+import {
   assertCategoryAccess,
   requireMenuAccess,
 } from "@/shared/auth/authorization";
@@ -40,7 +44,8 @@ export class DeleteTransactionUseCase {
 
       if (
         !isCoreTransactionType(existing.type) &&
-        existing.type !== "DEBT_PAYMENT"
+        existing.type !== "DEBT_PAYMENT" &&
+        existing.type !== "INVEST"
       ) {
         throw new ValidationError(
           `Deleting ${existing.type} transactions is not supported via this endpoint`,
@@ -53,6 +58,10 @@ export class DeleteTransactionUseCase {
         requireMenuAccess(ctx, "debt");
       }
 
+      if (existing.type === "INVEST") {
+        requireMenuAccess(ctx, "wealth");
+      }
+
       if (ctx.role !== "OWNER" && existing.memberId !== ctx.memberId) {
         throw new ForbiddenError(
           "You can only delete your own transactions",
@@ -60,7 +69,25 @@ export class DeleteTransactionUseCase {
         );
       }
 
-      assertCategoryAccess(ctx, existing.categoryId);
+      if (existing.type !== "INVEST") {
+        assertCategoryAccess(ctx, existing.categoryId);
+      }
+
+      if (existing.type === "INVEST") {
+        const linkedInvestment = await uow.findInvestmentByTransactionId(
+          ctx.householdId,
+          existing.id,
+        );
+        if (linkedInvestment) {
+          const instrumentRecords = await uow.listInstrumentInvestments(
+            ctx.householdId,
+            linkedInvestment.instrumentType,
+            linkedInvestment.tickerOrName,
+          );
+          const currentlyHeld = computeNetHeldUnits(instrumentRecords);
+          assertSafeToDeleteInvestment(currentlyHeld, linkedInvestment);
+        }
+      }
 
       const rollbackDeltas = invertBalanceDeltas(
         computeTransactionBalanceDeltas(existing),

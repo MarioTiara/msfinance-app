@@ -158,6 +158,8 @@ function createMockLedgerRepo(
     markLoanInstallmentUnpaid: vi.fn(),
     updateLoanRemainingAndStatus: vi.fn(),
     setCreditCardAvailableLimit: vi.fn(),
+    findInvestmentByTransactionId: vi.fn().mockResolvedValue(null),
+    listInstrumentInvestments: vi.fn().mockResolvedValue([]),
     ...uowOverrides,
   };
 

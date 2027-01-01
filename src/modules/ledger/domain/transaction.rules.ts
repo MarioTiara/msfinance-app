@@ -263,6 +263,19 @@ export function computeTransactionBalanceDeltas(
       break;
     }
 
+    case "INVEST": {
+      if (tx.accountSourceId) {
+        deltas.push({
+          accountId: tx.accountSourceId,
+          delta: tx.amount.negate(),
+        });
+      }
+      if (tx.accountDestId) {
+        deltas.push({ accountId: tx.accountDestId, delta: tx.amount });
+      }
+      break;
+    }
+
     default:
       break;
   }
