@@ -123,8 +123,12 @@
 
 ## Section 5: Insights, Visualization & 7 Financial Ratios
 
-### Task 5.1: 7 Financial Health Ratios Engine (`analytics`)
-- [ ] Implement pure domain calculators and monthly analytics repository for all 7 ratios (`YYYY-MM`), handling zero-income / zero-expense edge cases:
+### Task 5.1: 7 Financial Health Ratios Engine (analytics)
+**UI Design Reference:** `docs/designs/financial-health-ratios.html`
+> Use this HTML file strictly to map API response data requirements (displayed fields, health status indicators, target thresholds, or summary aggregations). Ignore CSS/Tailwind styling, SVGs, and dummy values. Return raw structured data (not UI-formatted strings like `"Rp ..."` or `"25%"`).
+
+- [x] Review `docs/designs/financial-health-ratios.html` to ensure all UI data requirements are covered by the API response contract (note any gaps against the current domain model before modifying the schema).
+- [x] Implement pure domain calculators and monthly analytics repository for all 7 ratios (`YYYY-MM`), handling zero-income / zero-expense edge cases:
   1. **Savings Ratio:** `(Savings + Investments) / Total Income` (> 20%)
   2. **Debt Service Ratio (DSR):** `Total Monthly Debt Payments / Total Income` (< 30%)
   3. **Expense Ratio:** `Total Expenses / Total Income` (≤ 50%)
@@ -132,14 +136,26 @@
   5. **Investment Ratio:** `Total Investment Value / Total Assets`
   6. **Cash Flow Ratio:** `Total Income - Total Expenses` (Positive)
   7. **Liquidity Ratio:** `Total Liquid Assets / Monthly Expenses` (≥ 3–6x)
-- [ ] Implement `/api/v1/analytics/ratios?period=YYYY-MM`
-- [ ] Add unit & integration tests covering all 7 ratios and edge cases
+- [x] Implement `GET /api/v1/analytics/ratios?period=YYYY-MM` with a response structure aligned to the UI reference data requirements.
+- [x] Add unit & integration tests covering all 7 ratios, status evaluation, and zero-income / zero-expense edge cases.
 
-### Task 5.2: Rule-Based Insights & Dashboard Aggregations (`analytics`)
-- [ ] Implement Insight Engine (e.g., category over-budget %, Savings Ratio < 20%, DSR > 30%) and Dashboard chart aggregations (*Budget vs. Actual*, *Income vs. Expense* multi-month trend, *Expense Distribution by Category*)
-- [ ] Implement `/api/v1/analytics/dashboard?period=YYYY-MM` and `/api/v1/analytics/insights?period=YYYY-MM`
-- [ ] Add unit & integration tests verifying insight triggers and chart aggregations
+### Task 5.2: Rule-Based Insights & Family Dashboard Aggregations (`analytics`)
+**UI Design Reference:** `docs/designs/family-dashboard.html`
+> Use this HTML file strictly to map API response data requirements (displayed fields, health status indicators, target thresholds, and summary aggregations). Ignore CSS/Tailwind styling, SVGs, and dummy values. Return raw structured data (not UI-formatted strings like `"Rp 145.250.000"` or `"+4,2%"`).
 
+- [x] Review `docs/designs/family-dashboard.html` to align the dashboard response contract with the UI widgets (note any discrepancies—such as ratio labels differing from Task 5.1's canonical 7 ratios—before modifying the schema).
+- [x] Implement the **Rule-Based Insight Engine** evaluating monthly triggers with severity levels (`INFO` / `WARNING` / `CRITICAL`), structured metadata (e.g., category, percentage, spent vs. budget), and action target hints:
+  - Budget threshold alerts (e.g., category ≥ 80% warning, > 100% over-budget)
+  - Financial health alerts (e.g., Savings Ratio < 20%, DSR > 30%)
+- [x] Implement **Family Dashboard Aggregations** for a given `period` (`YYYY-MM`):
+  - **Net Worth Summary:** Total net worth, month-over-month change percentage, and Liquid vs. Physical assets breakdown (amount & share %)
+  - **Monthly Cash Flow Strip:** Total income, total expense, and remaining spendable balance
+  - **Financial Health Ratios Summary:** Compact list of the 7 ratios from Task 5.1 with value and status indicator (`HEALTHY` / `WARNING` / `CRITICAL`)
+  - **Top Active Insight(s):** Prioritized rule-based alert(s) for the current period
+  - **Recent Family Transactions Snapshot:** Latest transactions with member name, account name, type/category, amount, and timestamp
+  - *(Optional/if needed by secondary charts)* Supporting chart aggregations (*Budget vs. Actual*, *Income vs. Expense* multi-month trend, *Expense Distribution by Category*)
+- [x] Implement `GET /api/v1/analytics/dashboard?period=YYYY-MM` and `GET /api/v1/analytics/insights?period=YYYY-MM`.
+- [x] Add unit & integration tests verifying insight triggers (including 80%+ budget warning, over-budget, Savings Ratio, DSR), net worth/asset breakdowns, and dashboard aggregations.
 ---
 
 ## Section 6: Automation, Notifications & Data Export
