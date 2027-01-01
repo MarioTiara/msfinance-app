@@ -110,6 +110,9 @@ function createMockLedgerRepo(
     listInstrumentInvestments: vi.fn().mockResolvedValue([]),
     requireActiveFinancialTarget: vi.fn().mockResolvedValue(undefined),
     applyFinancialTargetDeltas: vi.fn().mockResolvedValue(undefined),
+    resolveAndValidateEventBudgetLink: vi
+      .fn()
+      .mockResolvedValue({ eventBudgetId: null, eventBudgetItemId: null }),
     ...uowOverrides,
   };
 

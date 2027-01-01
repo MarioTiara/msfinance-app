@@ -623,6 +623,8 @@ describe("Debt Payment Transaction Integration API (integration)", () => {
           requireActiveFinancialTarget:
             uow.requireActiveFinancialTarget.bind(uow),
           applyFinancialTargetDeltas: uow.applyFinancialTargetDeltas.bind(uow),
+          resolveAndValidateEventBudgetLink:
+            uow.resolveAndValidateEventBudgetLink.bind(uow),
           applyAccountBalanceDeltas: vi
             .fn()
             .mockRejectedValue(new Error("Simulated balance update crash")),

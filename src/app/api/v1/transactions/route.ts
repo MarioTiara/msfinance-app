@@ -23,6 +23,7 @@ export async function GET(request: Request) {
       categoryId: url.searchParams.get("categoryId") ?? undefined,
       accountId: url.searchParams.get("accountId") ?? undefined,
       memberId: url.searchParams.get("memberId") ?? undefined,
+      eventBudgetId: url.searchParams.get("eventBudgetId") ?? undefined,
       page: url.searchParams.get("page") ?? undefined,
       limit: url.searchParams.get("limit") ?? undefined,
     });

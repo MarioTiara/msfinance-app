@@ -92,6 +92,17 @@ export class UpdateTransactionUseCase {
         );
       }
 
+      if (
+        (input.eventBudgetId !== undefined ||
+          input.eventBudgetItemId !== undefined) &&
+        existing.type !== "EXPENSE"
+      ) {
+        throw new ValidationError(
+          "eventBudgetId and eventBudgetItemId are only supported when editing EXPENSE transactions",
+          [{ field: "eventBudgetId", message: "Only allowed for EXPENSE" }],
+        );
+      }
+
       const nextDate = input.date ?? existing.date;
       const nextSourceId =
         input.accountSourceId !== undefined
@@ -107,6 +118,16 @@ export class UpdateTransactionUseCase {
         input.financialTargetId !== undefined
           ? input.financialTargetId
           : existing.financialTargetId;
+      const rawNextEventBudgetId =
+        input.eventBudgetId !== undefined
+          ? input.eventBudgetId
+          : existing.eventBudgetId;
+      const rawNextEventBudgetItemId =
+        input.eventBudgetItemId !== undefined
+          ? input.eventBudgetItemId
+          : input.eventBudgetId === null
+            ? null
+            : existing.eventBudgetItemId;
       const nextIsReimbursable =
         input.isReimbursable ?? existing.isReimbursable;
       const nextIsSplit = input.isSplit ?? existing.isSplit;
@@ -202,6 +223,21 @@ export class UpdateTransactionUseCase {
         );
       }
 
+      const eventLinkChanged =
+        rawNextEventBudgetId !== existing.eventBudgetId ||
+        rawNextEventBudgetItemId !== existing.eventBudgetItemId;
+      const resolvedEventLink =
+        existing.type === "EXPENSE" && eventLinkChanged
+          ? await uow.resolveAndValidateEventBudgetLink(
+              ctx.householdId,
+              rawNextEventBudgetId,
+              rawNextEventBudgetItemId,
+            )
+          : {
+              eventBudgetId: existing.eventBudgetId,
+              eventBudgetItemId: existing.eventBudgetItemId,
+            };
+
       // Compute forward deltas & net deltas for atomic recalculation
       const forwardDeltas = computeTransactionBalanceDeltas({
         type: existing.type,
@@ -251,6 +287,8 @@ export class UpdateTransactionUseCase {
           accountSourceId: nextSourceId,
           accountDestId: nextDestId,
           financialTargetId: nextFinancialTargetId,
+          eventBudgetId: resolvedEventLink.eventBudgetId,
+          eventBudgetItemId: resolvedEventLink.eventBudgetItemId,
           isReimbursable: nextIsReimbursable,
           isSplit: nextIsSplit,
           note: nextNote,

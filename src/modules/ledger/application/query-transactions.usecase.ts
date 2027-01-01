@@ -57,6 +57,7 @@ export class ListTransactionsUseCase {
       categoryId: query.categoryId,
       accountId: query.accountId,
       memberId: query.memberId,
+      eventBudgetId: query.eventBudgetId,
       visibleMemberIds,
       allowedCategoryIds: allowedCategoryIds ?? undefined,
       page: query.page,

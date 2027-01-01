@@ -78,6 +78,8 @@ export const CreateTransactionSchema = z
       .default(null),
     accountDestId: z.string().trim().min(1).nullable().optional().default(null),
     financialTargetId: z.string().trim().min(1).nullable().optional(),
+    eventBudgetId: z.string().trim().min(1).nullable().optional(),
+    eventBudgetItemId: z.string().trim().min(1).nullable().optional(),
     loanInstallmentId: z.string().trim().min(1).nullable().optional(),
     adminFee: MoneyValueSchema.nullable().optional().default(null),
     adminFeeCategoryId: z
@@ -113,6 +115,17 @@ export const CreateTransactionSchema = z
           code: z.ZodIssueCode.custom,
           path: ["financialTargetId"],
           message: "financialTargetId is only supported for SAVING transactions",
+        });
+      }
+      if (
+        (data.eventBudgetId !== undefined && data.eventBudgetId !== null) ||
+        (data.eventBudgetItemId !== undefined && data.eventBudgetItemId !== null)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["eventBudgetId"],
+          message:
+            "eventBudgetId and eventBudgetItemId are only supported for EXPENSE transactions",
         });
       }
       if (!data.loanInstallmentId) {
@@ -187,6 +200,20 @@ export const CreateTransactionSchema = z
       });
     }
 
+    if (
+      data.type !== "EXPENSE" &&
+      ((data.eventBudgetId !== undefined && data.eventBudgetId !== null) ||
+        (data.eventBudgetItemId !== undefined &&
+          data.eventBudgetItemId !== null))
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["eventBudgetId"],
+        message:
+          "eventBudgetId and eventBudgetItemId are only supported for EXPENSE transactions",
+      });
+    }
+
     if (data.type === "ADJUSTMENT") {
       if (data.amount === undefined && data.actualBalance === undefined) {
         ctx.addIssue({
@@ -231,6 +258,8 @@ export const UpdateTransactionSchema = z
     accountSourceId: z.string().trim().min(1).nullable().optional(),
     accountDestId: z.string().trim().min(1).nullable().optional(),
     financialTargetId: z.string().trim().min(1).nullable().optional(),
+    eventBudgetId: z.string().trim().min(1).nullable().optional(),
+    eventBudgetItemId: z.string().trim().min(1).nullable().optional(),
     isReimbursable: z.boolean().optional(),
     isSplit: z.boolean().optional(),
     note: z.string().trim().max(500).nullable().optional(),
@@ -244,6 +273,8 @@ export const UpdateTransactionSchema = z
       data.accountSourceId !== undefined ||
       data.accountDestId !== undefined ||
       data.financialTargetId !== undefined ||
+      data.eventBudgetId !== undefined ||
+      data.eventBudgetItemId !== undefined ||
       data.isReimbursable !== undefined ||
       data.isSplit !== undefined ||
       data.note !== undefined,
@@ -261,6 +292,7 @@ export const ListTransactionsQuerySchema = z.object({
   categoryId: z.string().trim().min(1).optional(),
   accountId: z.string().trim().min(1).optional(),
   memberId: z.string().trim().min(1).optional(),
+  eventBudgetId: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });

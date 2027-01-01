@@ -360,6 +360,8 @@ export class PrismaMonthlyBudgetRepository implements MonthlyBudgetRepository {
       where: {
         householdId,
         periodYm,
+        // Event / Project Budget (RAB) expenses are isolated from regular monthly budgets & averages
+        eventBudgetId: null,
         OR: [
           { type: "EXPENSE" },
           { type: "DEBT_PAYMENT", categoryId: { not: null } },

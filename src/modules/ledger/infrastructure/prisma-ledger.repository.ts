@@ -26,6 +26,7 @@ import {
   applyFinancialTargetDeltasTx,
   requireActiveFinancialTargetTx,
 } from "@/modules/wealth/infrastructure/prisma-financial-target.repository";
+import { resolveAndValidateEventBudgetLinkTx } from "@/modules/wealth/infrastructure/prisma-event-budget.repository";
 import type {
   CreateTransactionLineInput,
   LedgerRepository,
@@ -295,6 +296,8 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
         accountSourceId: input.accountSourceId,
         accountDestId: input.accountDestId,
         financialTargetId: input.financialTargetId ?? null,
+        eventBudgetId: input.eventBudgetId ?? null,
+        eventBudgetItemId: input.eventBudgetItemId ?? null,
         loanInstallmentId: input.loanInstallmentId ?? null,
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
@@ -325,6 +328,12 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
         accountDestId: input.accountDestId,
         ...(input.financialTargetId !== undefined
           ? { financialTargetId: input.financialTargetId }
+          : {}),
+        ...(input.eventBudgetId !== undefined
+          ? { eventBudgetId: input.eventBudgetId }
+          : {}),
+        ...(input.eventBudgetItemId !== undefined
+          ? { eventBudgetItemId: input.eventBudgetItemId }
           : {}),
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
@@ -646,6 +655,22 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
   ): Promise<void> {
     await applyFinancialTargetDeltasTx(this.tx, householdId, deltas);
   }
+
+  public async resolveAndValidateEventBudgetLink(
+    householdId: string,
+    eventBudgetId: string | null,
+    eventBudgetItemId: string | null,
+  ): Promise<{
+    eventBudgetId: string | null;
+    eventBudgetItemId: string | null;
+  }> {
+    return resolveAndValidateEventBudgetLinkTx(
+      this.tx,
+      householdId,
+      eventBudgetId,
+      eventBudgetItemId,
+    );
+  }
 }
 
 export class PrismaLedgerRepository implements LedgerRepository {
@@ -664,6 +689,7 @@ export class PrismaLedgerRepository implements LedgerRepository {
       householdId,
       ...(filter.periodYm ? { periodYm: filter.periodYm } : {}),
       ...(filter.type ? { type: filter.type } : {}),
+      ...(filter.eventBudgetId ? { eventBudgetId: filter.eventBudgetId } : {}),
       ...(filter.categoryId
         ? { categoryId: filter.categoryId }
         : filter.allowedCategoryIds !== undefined

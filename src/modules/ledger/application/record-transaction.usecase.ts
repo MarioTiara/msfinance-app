@@ -196,6 +196,8 @@ export class RecordTransactionUseCase {
 
       const periodYm = formatPeriodYm(input.date);
       const resolvedFinancialTargetId = input.financialTargetId ?? null;
+      const rawEventBudgetId = input.eventBudgetId ?? null;
+      const rawEventBudgetItemId = input.eventBudgetItemId ?? null;
 
       if (resolvedFinancialTargetId !== null) {
         if (coreType !== "SAVING") {
@@ -215,6 +217,31 @@ export class RecordTransactionUseCase {
         );
       }
 
+      if (
+        (rawEventBudgetId !== null || rawEventBudgetItemId !== null) &&
+        coreType !== "EXPENSE"
+      ) {
+        throw new ValidationError(
+          "eventBudgetId and eventBudgetItemId are only supported for EXPENSE transactions",
+          [
+            {
+              field: "eventBudgetId",
+              message: "Only supported when type is EXPENSE",
+            },
+          ],
+        );
+      }
+
+      const resolvedEventLink =
+        coreType === "EXPENSE" &&
+        (rawEventBudgetId !== null || rawEventBudgetItemId !== null)
+          ? await uow.resolveAndValidateEventBudgetLink(
+              ctx.householdId,
+              rawEventBudgetId,
+              rawEventBudgetItemId,
+            )
+          : { eventBudgetId: null, eventBudgetItemId: null };
+
       // 6. Create primary transaction record
       const mainTx = await uow.createTransaction(ctx.householdId, {
         memberId: targetMemberId,
@@ -226,6 +253,8 @@ export class RecordTransactionUseCase {
         accountSourceId: sourceAccount?.id ?? null,
         accountDestId: destAccount?.id ?? null,
         financialTargetId: resolvedFinancialTargetId,
+        eventBudgetId: resolvedEventLink.eventBudgetId,
+        eventBudgetItemId: resolvedEventLink.eventBudgetItemId,
         isReimbursable: input.isReimbursable,
         isSplit: input.isSplit,
         note: input.note,
@@ -320,11 +349,14 @@ export class RecordTransactionUseCase {
         ]);
       }
 
-      // 10. Trigger zero-friction Auto-Carryover when an expense hits a new month
-      const hasExpenseImpact =
-        input.type === "EXPENSE" ||
-        companionTransactions.some((tx) => tx.type === "EXPENSE");
-      if (hasExpenseImpact) {
+      // 10. Trigger zero-friction Auto-Carryover when a REGULAR monthly expense hits a new month
+      // Event / Project Budget (RAB) expenses are isolated from regular monthly budgets.
+      const hasRegularExpenseImpact =
+        (coreType === "EXPENSE" && resolvedEventLink.eventBudgetId === null) ||
+        companionTransactions.some(
+          (tx) => tx.type === "EXPENSE" && tx.eventBudgetId === null,
+        );
+      if (hasRegularExpenseImpact) {
         await uow.ensureMonthlyBudgetForPeriod(ctx.householdId, periodYm);
       }
 

@@ -28,6 +28,7 @@ export interface ListTransactionsFilter {
   categoryId?: string;
   accountId?: string;
   memberId?: string;
+  eventBudgetId?: string;
   visibleMemberIds?: readonly string[];
   allowedCategoryIds?: readonly string[];
   page: number;
@@ -49,6 +50,8 @@ export interface CreateTransactionLineInput {
   accountSourceId: string | null;
   accountDestId: string | null;
   financialTargetId?: string | null;
+  eventBudgetId?: string | null;
+  eventBudgetItemId?: string | null;
   loanInstallmentId?: string | null;
   isReimbursable: boolean;
   isSplit: boolean;
@@ -79,6 +82,8 @@ export interface UpdateTransactionData {
   accountSourceId: string | null;
   accountDestId: string | null;
   financialTargetId?: string | null;
+  eventBudgetId?: string | null;
+  eventBudgetItemId?: string | null;
   isReimbursable: boolean;
   isSplit: boolean;
   note: string | null;
@@ -177,6 +182,11 @@ export interface LedgerUnitOfWork {
     householdId: string,
     deltas: readonly FinancialTargetDelta[],
   ): Promise<void>;
+  resolveAndValidateEventBudgetLink(
+    householdId: string,
+    eventBudgetId: string | null,
+    eventBudgetItemId: string | null,
+  ): Promise<{ eventBudgetId: string | null; eventBudgetItemId: string | null }>;
 }
 
 export interface LedgerRepository {

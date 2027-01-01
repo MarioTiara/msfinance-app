@@ -115,9 +115,9 @@
 - [x] Add unit & integration tests verifying auto-progress increments and rollbacks
 
 ### Task 4.4: Event / Project Budgets (RAB) (`wealth` + `ledger`)
-- [ ] Implement Event Budget (`Planned` vs `Actual` line items, funding source) and hook `event_budget_id` / `event_budget_item_id` into Ledger without distorting regular monthly expense averages
-- [ ] Implement `/api/v1/event-budgets` and `/api/v1/event-budgets/[id]`
-- [ ] Add unit & integration tests verifying RAB realization and isolation from regular monthly averages
+- [x] Implement Event Budget (`Planned` vs `Actual` line items, funding source) and hook `event_budget_id` / `event_budget_item_id` into Ledger without distorting regular monthly expense averages
+- [x] Implement `/api/v1/event-budgets` and `/api/v1/event-budgets/[id]`
+- [x] Add unit & integration tests verifying RAB realization and isolation from regular monthly averages
 
 ---
 
