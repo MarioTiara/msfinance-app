@@ -1,0 +1,245 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Daftar — MSFinance</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'income': '#059669',
+        'on-income': '#1C1C1C',
+        'income-container': '#ECFDF5',
+        'on-income-container': '#065F46',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'expense': '#E11D48',
+        'on-expense': '#FFFFFF',
+        'expense-container': '#FFE4E6',
+        'on-expense-container': '#9F1239',
+        'savings': '#4F46E5',
+        'on-savings': '#FFFFFF',
+        'savings-container': '#EEF2FF',
+        'on-savings-container': '#3730A3',
+        'transfer': '#475569',
+        'on-transfer': '#FFFFFF',
+        'transfer-container': '#F1F5F9',
+        'on-transfer-container': '#334155',
+        'light-primary': '#0F766E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CCFBF1',
+        'light-on-primary-container': '#115E59',
+        'light-secondary': '#466460',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#C5E6E1',
+        'light-on-secondary-container': '#173532',
+        'light-tertiary': '#7F4025',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFE5DB',
+        'light-on-tertiary-container': '#552007',
+        'light-error': '#E11D48',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFE4E6',
+        'light-on-error-container': '#9F1239',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1F5F9',
+        'light-surface-container': '#E2E8F0',
+        'light-surface-container-high': '#CBD5E1',
+        'light-surface-container-highest': '#94A3B8',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#5EEAD4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '250ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .pb-safe { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-light-surface px-page-margin pt-gutter-md pb-safe flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 1. Minimal Header -->
+    <header class="flex flex-col gap-gutter-sm shrink-0">
+      <div class="flex items-center justify-start">
+        <a href="../welcome/Welcome.html" aria-label="Kembali ke Selamat Datang" class="w-11 h-11 min-w-[44px] min-h-[44px] -ml-2 inline-flex items-center justify-center rounded-full text-light-on-surface hover:bg-light-surface-container transition-colors">
+          <span class="material-symbols-outlined text-2xl" aria-hidden="true">arrow_back</span>
+        </a>
+      </div>
+
+      <h1 class="font-headline text-headline-lg-mobile text-light-on-surface text-center" data-design-text-token="headline-lg-mobile">
+        Daftar
+      </h1>
+    </header>
+
+    <!-- Main Auth Stack -->
+    <main class="w-full max-w-sm mx-auto flex-1 flex flex-col justify-center gap-gutter-xl py-gutter-lg">
+
+      <!-- 2. Social Sign-Up Stack -->
+      <section class="flex flex-col gap-gutter-md" aria-label="Daftar dengan akun sosial">
+        <a href="../onboarding-create-family/OnboardingCreateFamily.html" class="w-full min-h-[48px] grid grid-cols-[20px_1fr_20px] items-center px-gutter-md py-3 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-light-surface-container-low active:scale-[0.99] transition-all duration-state-change">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"></path>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"></path>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"></path>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"></path>
+          </svg>
+          <span class="font-label text-label-md font-semibold text-light-on-surface text-center tracking-wide" data-design-text-token="label-md">
+            LANJUTKAN DENGAN GOOGLE
+          </span>
+          <span aria-hidden="true"></span>
+        </a>
+
+        <a href="../onboarding-create-family/OnboardingCreateFamily.html" class="w-full min-h-[48px] grid grid-cols-[20px_1fr_20px] items-center px-gutter-md py-3 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/80 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:bg-light-surface-container-low active:scale-[0.99] transition-all duration-state-change">
+          <svg class="w-5 h-5 text-light-on-surface" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43Zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45Z"></path>
+          </svg>
+          <span class="font-label text-label-md font-semibold text-light-on-surface text-center tracking-wide" data-design-text-token="label-md">
+            LANJUTKAN DENGAN APPLE
+          </span>
+          <span aria-hidden="true"></span>
+        </a>
+
+        <p class="font-body text-body-sm text-light-on-surface-variant text-center pt-1" data-design-text-token="body-sm">
+          Data keuangan Anda terenkripsi dan tetap privat.
+        </p>
+      </section>
+
+      <!-- 3. Clean Divider -->
+      <div class="flex items-center gap-gutter-md" aria-hidden="true">
+        <div class="h-px flex-1 bg-light-outline-variant/70"></div>
+        <span class="font-label text-label-sm text-light-on-surface-variant tracking-wider" data-design-text-token="label-sm">ATAU</span>
+        <div class="h-px flex-1 bg-light-outline-variant/70"></div>
+      </div>
+
+      <!-- 4. Minimal Email & Password Form -->
+      <form id="register-form" action="../onboarding-create-family/OnboardingCreateFamily.html" class="flex flex-col gap-gutter-md">
+        <div>
+          <label for="register-email" class="sr-only">Email</label>
+          <input id="register-email" type="email" autocomplete="email" placeholder="Email" required class="w-full min-h-[48px] px-1 py-3 bg-transparent border-0 border-b border-light-outline-variant text-light-on-surface font-body text-body-md placeholder:text-light-outline focus:border-light-primary focus:ring-0 transition-colors">
+        </div>
+
+        <div class="relative flex items-center">
+          <label for="register-password" class="sr-only">Kata Sandi</label>
+          <input id="register-password" type="password" autocomplete="new-password" placeholder="Kata Sandi" required class="w-full min-h-[48px] pl-1 pr-12 py-3 bg-transparent border-0 border-b border-light-outline-variant text-light-on-surface font-body text-body-md placeholder:text-light-outline focus:border-light-primary focus:ring-0 transition-colors">
+          <button type="button" id="toggle-password-btn" aria-label="Tampilkan kata sandi" aria-pressed="false" class="absolute right-0 inline-flex items-center justify-center w-11 h-11 min-h-[44px] min-w-[44px] rounded-full text-light-on-surface-variant hover:text-light-on-surface transition-colors">
+            <span id="toggle-password-icon" class="material-symbols-outlined text-xl" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+
+        <div class="pt-gutter-sm">
+          <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[48px] inline-flex items-center justify-center px-gutter-xl py-3 rounded-xl bg-light-primary text-light-on-primary font-label text-label-lg font-bold tracking-wide shadow-sm hover:opacity-95 active:scale-[0.99] transition-all duration-state-change">
+            <span data-design-text-token="label-lg">DAFTAR</span>
+          </button>
+        </div>
+      </form>
+
+    </main>
+
+    <!-- 5. Bottom Secondary Action -->
+    <footer class="flex items-center justify-center shrink-0 pt-gutter-sm">
+      <a href="../login/Login.html" class="min-h-[44px] inline-flex items-center justify-center px-gutter-lg font-label text-label-lg font-semibold text-light-primary hover:underline" data-design-text-token="label-lg">
+        Masuk
+      </a>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var passwordInput = document.getElementById('register-password');
+      var toggleBtn = document.getElementById('toggle-password-btn');
+      var toggleIcon = document.getElementById('toggle-password-icon');
+
+      if (!passwordInput || !toggleBtn || !toggleIcon) return;
+
+      toggleBtn.addEventListener('click', function () {
+        var isHidden = passwordInput.type === 'password';
+        passwordInput.type = isHidden ? 'text' : 'password';
+        toggleBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        toggleBtn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        toggleIcon.textContent = isHidden ? 'visibility_off' : 'visibility';
+      });
+    })();
+  </script>
+
+
+</body></html>
