@@ -166,55 +166,27 @@
 - [x] Add unit & integration tests verifying scheduling, idempotency, and `CRON_SECRET` protection
 
 ### Task 6.2: Notification Engine (`analytics`)
-- [ ] Implement Notification repository, in-app inbox endpoints (`/api/v1/notifications`, mark as read), email sender adapter, and secured cron endpoints (`/api/v1/cron/bill-reminders`, `/api/v1/cron/weekly-digest`) covering:
+- [x] Implement Notification repository, in-app inbox endpoints (`/api/v1/notifications`, mark as read), email sender adapter, and secured cron endpoints (`/api/v1/cron/bill-reminders`, `/api/v1/cron/weekly-digest`) covering:
   - **Over-Budget Alert:** 80% warning & >100% over-budget triggered on `expense`
   - **Bill Due Reminder:** D-3 and D-1 reminders for unpaid `loan_installments` and recurring bills
   - **Weekly Financial Digest:** weekly summary email
-- [ ] Add unit & integration tests verifying alert thresholds and reminder windows
+- [x] Add unit & integration tests verifying alert thresholds and reminder windows
 
 ---
-
 # PHASE 2: FRONTEND UI (MOBILE-FIRST PWA) & LAUNCH READINESS
 
-> **UI Standard:** Follow `docs/DESIGN.md` for color tokens, typography (`tabular-nums`), responsive shell (`< 768px` Bottom Navigation Bar + `>= 768px` Left Sidebar), and all 4 required UI states (Loading Skeleton, Empty, Error, Offline).
+> **UI & Visual Reference Standard (STRICT):**
+> 1. **Primary Visual Reference (`designs/`):** Before implementing any screen, inspect `designs/DESIGN.md`, `designs/msfinance_design_system.md`, and the matching screen folder inside `designs/<screen_name>/` (`code.html` for layout/copy/hierarchy + `screen.png` for visual parity).
+> 2. **Fallback for Unexported Screens:** If a screen folder does not yet exist in `designs/`, build it strictly following `designs/DESIGN.md`, `designs/msfinance_design_system.md`, `docs/DESIGN.md`, and the visual patterns established in existing `designs/*/` screens.
+> 3. **NO Raw Copy-Paste:** Do **NOT** paste static HTML or hardcoded dummy data from `designs/*/code.html`. Re-implement cleanly using Next.js App Router, Tailwind CSS, `shadcn/ui`, `lucide-react`, `recharts`, and live `/api/v1/*` endpoints.
+> 4. **Mandatory Technical Standards:** Apply `tabular-nums` to all Rupiah/percentage figures, adapt mobile screens (`390×844` Bottom Navigation Bar + Bottom Sheets) cleanly to Desktop (`>= 768px` Left Sidebar + centered Modals), enforce RBAC `allowed_menus`, and implement all 4 required UI states (Loading Skeleton, Empty, Error, Offline).
 
 ## Section 7: Mobile-First PWA UI Implementation
 
 ### Task 7.1: App Shell, Auth, Onboarding & Master Data UI
-- [ ] Build mobile-first responsive layout (Bottom Navigation Bar for mobile, Sidebar for desktop) respecting `allowed_menus`
-- [ ] Build Login, Register Household, and Guided Onboarding preset selection screens
-- [ ] Build Authorization/Members settings page, Accounts/Wallets management page, and 2-level Categories management page (with Soft Archive toggle)
-- [ ] Add Playwright E2E tests (`test/e2e/`) for registration, onboarding preset selection, and responsive navigation on mobile (`390×844`) & desktop viewports
-
-### Task 7.2: Quick-Add (≤ 5s), Transactions, Monthly Budget & Savings UI
-- [ ] Build Quick-Add Transaction drawer/page (≤ 5 seconds entry) supporting `income`, `expense`, `saving`, `transfer` (+ optional `adminFee`), `adjustment`, and inline quick-add category
-- [ ] Build Transaction Feed with filters (member, type, category, month) and Edit/Delete actions
-- [ ] Build Monthly Budget screen with Auto-Carryover banner (*"Budget is active based on last month—want to adjust?"*), member breakdown, Unbudgeted Expense section, and status badges
-- [ ] Build Savings/Pockets overview UI
-- [ ] Add Playwright E2E tests covering logging `EXPENSE`, `TRANSFER` (+ `adminFee`), `SAVING`, and verifying live wallet balance & monthly budget updates
-
-### Task 7.3: Loans, Credit Cards & Installment Tracker UI
-- [ ] Build Debt & Loans dashboard showing active loans, remaining principal, CC limit utilization, and upcoming installments
-- [ ] Build Create Loan form (Fixed Rate, CC Full, CC Installment) and one-tap "Pay Installment" flow
-- [ ] Add Playwright E2E test for creating a loan and executing `DEBT_PAYMENT`
-
-### Task 7.4: Portfolio, Net Worth, Targets & Event RAB UI
-- [ ] Build Investment Portfolio & Market Value update page
-- [ ] Build Net Worth & Physical Assets page (Derived Liquid vs Physical Assets breakdown)
-- [ ] Build Financial Targets progress cards and Event/Project RAB planner UI
-
-### Task 7.5: Family Dashboard, Charts, 7 Ratios & Insights UI
-- [ ] Build main Family Dashboard (load time < 1.5s) featuring Net Worth card, 7 Financial Ratios grid, *Budget vs. Actual* chart, *Income vs. Expense* trend, *Category Pie/Bar* chart, and Rule-Based Insights feed
-
-### Task 7.6: Automation, Notifications Inbox & Export UI
-- [ ] Build `/settings/automation` screen featuring Recurring Rules management, Notification Inbox (Over-Budget, Bill Due, Weekly Digest with mark-as-read), and CSV/Excel Export trigger
-
----
-
-## Section 8: Full E2E Testing, Performance & MVP Launch Readiness
-
-### Task 8.1: E2E Verification, Performance & Production Deployment
-- [ ] Complete Playwright E2E suite (`test/e2e/`) covering multi-tenant isolation (Household A vs B), granular RBAC, end-to-end financial consistency (Income → Expense → Budget Auto-Carryover → Debt Payment → Net Worth & 7 Ratios), and PWA offline fallback (`/offline`)
-- [ ] Verify Service Worker caching rules (no stale `/api/v1/*` responses) and NFR targets (daily transaction entry ≤ 5s, dashboard load < 1.5s)
-- [ ] Run full verification (`npm run typecheck`, `npm test`, `npx playwright test`, `npm run build`)
-- [ ] Prepare production environment variables, database migration script, external cron triggers, and deploy MVP
+- [ ] **Design Refs:** `designs/DESIGN.md`, `designs/msfinance_design_system.md`, `designs/selamat_datang/`, `designs/masuk/`, `designs/daftar/` (ignore any Google/Apple OAuth buttons if present in Stitch HTML)
+- [ ] **MVP Auth Scope (STRICT):** Implement email/username + password authentication only (`/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/logout`, `/api/v1/auth/me`). **Do NOT** render or integrate Google OAuth, Apple Sign-In, or social login buttons in MVP (deferred to Post-MVP).
+- [ ] Build mobile-first responsive layout (Bottom Navigation Bar for mobile `< 768px`, Left Sidebar for desktop `>= 768px`) respecting `allowed_menus`
+- [ ] Build Welcome (`selamat_datang`), Login (`masuk`), Register Household (`daftar`), and Guided Onboarding preset selection screens (3 family presets connected to `/api/v1/onboarding/apply-template`)
+- [ ] Build Authorization/Members settings page (`/settings/authorization`), Accounts/Wallets management page (`/settings/accounts`), and 2-level Categories management page (`/settings/categories`, with Soft Archive toggle)
+- [ ] Add Playwright E2E tests (`test/e2e/`) for registration, login, onboarding preset selection, and responsive navigation on mobile (`390×844`) & desktop (`1440×900`) viewports
