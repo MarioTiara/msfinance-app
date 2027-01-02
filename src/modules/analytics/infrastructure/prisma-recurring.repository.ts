@@ -15,6 +15,8 @@ import type {
   RecurringExecutionUnitOfWork,
   RecurringRuleRepository,
 } from "@/modules/analytics/domain/recurring.repository";
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
+import { evaluateAndCreateOverBudgetAlertsTx } from "@/modules/analytics/infrastructure/prisma-notification.repository";
 import { isRecurringTransactionType } from "@/modules/analytics/domain/recurring.rules";
 import type { AccountEntity } from "@/modules/budgeting/domain/account.entity";
 import type { CategoryEntity } from "@/modules/budgeting/domain/category.entity";
@@ -242,6 +244,19 @@ function createRecurringUow(
       periodYm: string,
     ): Promise<void> {
       await ensureMonthlyBudgetAutoCarryoverTx(tx, householdId, periodYm);
+    },
+
+    async evaluateBudgetThresholdAlerts(
+      householdId: string,
+      periodYm: string,
+      categoryId: string,
+    ): Promise<CreatedBudgetAlertDispatch[]> {
+      return evaluateAndCreateOverBudgetAlertsTx(
+        tx,
+        householdId,
+        periodYm,
+        categoryId,
+      );
     },
 
     async findExistingReminderNotification(

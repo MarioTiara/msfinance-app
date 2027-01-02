@@ -431,36 +431,6 @@ describe("GET /api/v1/analytics/dashboard & /api/v1/analytics/insights (integrat
       },
     );
 
-    // Seed 2 unread notifications for owner
-    await prisma.notification.createMany({
-      data: [
-        {
-          householdId: owner.householdId,
-          memberId: owner.memberId,
-          type: "BUDGET_WARNING",
-          title: "Budget 85%",
-          message: "Transportasi reached 85%",
-          isRead: false,
-        },
-        {
-          householdId: owner.householdId,
-          memberId: owner.memberId,
-          type: "OVER_BUDGET",
-          title: "Over Budget",
-          message: "Makan di Luar exceeded 100%",
-          isRead: false,
-        },
-        {
-          householdId: owner.householdId,
-          memberId: owner.memberId,
-          type: "BILL_DUE",
-          title: "Old Read Notice",
-          message: "Already read",
-          isRead: true,
-        },
-      ],
-    });
-
     // 1. Verify GET /api/v1/analytics/insights?period=2026-04
     const insightsRes = await insightsGet(
       authGet(
@@ -505,7 +475,6 @@ describe("GET /api/v1/analytics/dashboard & /api/v1/analytics/insights (integrat
 
     expect(dash.householdName).toBe("Keluarga Mario & Sintia");
     expect(dash.periodYm).toBe("2026-04");
-    expect(dash.unreadNotificationsCount).toBe(2);
 
     // Net Worth breakdown:
     // mainBank: 50M - 10M(invest) + 10M(mar inc) - 4M(mar exp) + 10M(apr inc) - 1.7M - 1.3M - 4M(rab) - 1.5M(sav) - 3.5M(debt) = 44M

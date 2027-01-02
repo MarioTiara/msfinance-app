@@ -1,3 +1,6 @@
+import { dispatchBudgetAlertEmails } from "@/modules/analytics/application/notification.usecases";
+import type { EmailSender } from "@/modules/analytics/domain/email-sender.port";
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
 import type { LedgerRepository } from "@/modules/ledger/domain/ledger.repository";
 import {
   formatPeriodYm,
@@ -35,7 +38,10 @@ import {
 } from "./ledger-validation.helper";
 
 export class UpdateTransactionUseCase {
-  constructor(private readonly ledgerRepository: LedgerRepository) {}
+  constructor(
+    private readonly ledgerRepository: LedgerRepository,
+    private readonly emailSender?: EmailSender,
+  ) {}
 
   public async execute(
     ctx: TenantContext,
@@ -44,7 +50,8 @@ export class UpdateTransactionUseCase {
   ): Promise<TransactionDto> {
     requireMenuAccess(ctx, "transactions");
 
-    return this.ledgerRepository.runInTransaction(async (uow) => {
+    const { updatedDto, budgetAlerts } =
+      await this.ledgerRepository.runInTransaction(async (uow) => {
       const existing = await uow.findTransactionById(
         ctx.householdId,
         transactionId,
@@ -300,7 +307,30 @@ export class UpdateTransactionUseCase {
         throw new NotFoundError("Transaction not found", "TRANSACTION_NOT_FOUND");
       }
 
-      return toTransactionDto(updated);
+      const createdAlerts: CreatedBudgetAlertDispatch[] = [];
+      if (
+        updated.type === "EXPENSE" &&
+        updated.eventBudgetId === null &&
+        updated.categoryId !== null
+      ) {
+        await uow.ensureMonthlyBudgetForPeriod(ctx.householdId, updated.periodYm);
+        if (uow.evaluateBudgetThresholdAlerts) {
+          const alerts = await uow.evaluateBudgetThresholdAlerts(
+            ctx.householdId,
+            updated.periodYm,
+            updated.categoryId,
+          );
+          createdAlerts.push(...alerts);
+        }
+      }
+
+      return {
+        updatedDto: toTransactionDto(updated),
+        budgetAlerts: createdAlerts,
+      };
     });
+
+    await dispatchBudgetAlertEmails(this.emailSender, budgetAlerts);
+    return updatedDto;
   }
 }

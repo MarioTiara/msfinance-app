@@ -6,6 +6,8 @@ import {
   type LoanInstallment,
   type Transaction,
 } from "@prisma/client";
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
+import { evaluateAndCreateOverBudgetAlertsTx } from "@/modules/analytics/infrastructure/prisma-notification.repository";
 import type { AccountEntity } from "@/modules/budgeting/domain/account.entity";
 import type {
   CategoryEntity,
@@ -367,6 +369,19 @@ class PrismaLedgerUnitOfWork implements LedgerUnitOfWork {
     periodYm: string,
   ): Promise<void> {
     await ensureMonthlyBudgetAutoCarryoverTx(this.tx, householdId, periodYm);
+  }
+
+  public async evaluateBudgetThresholdAlerts(
+    householdId: string,
+    periodYm: string,
+    categoryId: string,
+  ): Promise<CreatedBudgetAlertDispatch[]> {
+    return evaluateAndCreateOverBudgetAlertsTx(
+      this.tx,
+      householdId,
+      periodYm,
+      categoryId,
+    );
   }
 
   public async findLoanInstallmentWithLoan(

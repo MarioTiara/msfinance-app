@@ -56,7 +56,6 @@ export class GetAnalyticsInsightsUseCase {
         previousPeriodYm,
         trendPeriods: [previousPeriodYm, periodYm],
         recentLimit: 0,
-        memberId: ctx.memberId,
         visibleMemberIds,
         allowedCategoryIds,
       },

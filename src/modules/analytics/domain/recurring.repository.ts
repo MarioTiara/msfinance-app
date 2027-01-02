@@ -1,3 +1,4 @@
+import type { CreatedBudgetAlertDispatch } from "./notification.entity";
 import type { AccountEntity } from "@/modules/budgeting/domain/account.entity";
 import type { CategoryEntity } from "@/modules/budgeting/domain/category.entity";
 import type {
@@ -65,6 +66,12 @@ export interface RecurringExecutionUnitOfWork {
     householdId: string,
     periodYm: string,
   ): Promise<void>;
+
+  evaluateBudgetThresholdAlerts?(
+    householdId: string,
+    periodYm: string,
+    categoryId: string,
+  ): Promise<CreatedBudgetAlertDispatch[]>;
 
   findExistingReminderNotification(
     householdId: string,

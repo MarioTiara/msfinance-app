@@ -807,7 +807,6 @@ export function computeFamilyDashboard(
     baseCurrency: dataset.household.baseCurrency,
     periodYm: dataset.periodYm,
     previousPeriodYm: dataset.previousPeriodYm,
-    unreadNotificationsCount: dataset.unreadNotificationsCount,
     netWorth: computeNetWorthSummaryCard(ratios, currentTransactions),
     cashFlow: {
       periodYm: dataset.periodYm,

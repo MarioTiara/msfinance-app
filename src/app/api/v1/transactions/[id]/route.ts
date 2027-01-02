@@ -1,3 +1,4 @@
+import { emailSender } from "@/modules/analytics/infrastructure/email-sender.adapter";
 import { DeleteTransactionUseCase } from "@/modules/ledger/application/delete-transaction.usecase";
 import { GetTransactionUseCase } from "@/modules/ledger/application/query-transactions.usecase";
 import { UpdateTransactionUseCase } from "@/modules/ledger/application/update-transaction.usecase";
@@ -7,7 +8,10 @@ import { requireTenantContext } from "@/modules/identity/infrastructure/auth-con
 import { errorResponse, ok } from "@/shared/http/response";
 
 const getTransactionUseCase = new GetTransactionUseCase(ledgerRepository);
-const updateTransactionUseCase = new UpdateTransactionUseCase(ledgerRepository);
+const updateTransactionUseCase = new UpdateTransactionUseCase(
+  ledgerRepository,
+  emailSender,
+);
 const deleteTransactionUseCase = new DeleteTransactionUseCase(ledgerRepository);
 
 interface TransactionRouteContext {

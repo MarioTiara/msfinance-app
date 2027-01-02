@@ -227,7 +227,6 @@ export interface FamilyDashboardDto {
   baseCurrency: string;
   periodYm: string;
   previousPeriodYm: string;
-  unreadNotificationsCount: number;
   netWorth: {
     totalNetWorth: string;
     totalAssets: string;
@@ -451,7 +450,6 @@ export function toFamilyDashboardDto(
     baseCurrency: entity.baseCurrency,
     periodYm: entity.periodYm,
     previousPeriodYm: entity.previousPeriodYm,
-    unreadNotificationsCount: entity.unreadNotificationsCount,
     netWorth: {
       totalNetWorth: entity.netWorth.totalNetWorth.toDecimalString(),
       totalAssets: entity.netWorth.totalAssets.toDecimalString(),

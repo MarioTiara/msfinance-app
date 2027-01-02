@@ -65,7 +65,6 @@ export class GetFamilyDashboardUseCase {
         previousPeriodYm,
         trendPeriods,
         recentLimit,
-        memberId: ctx.memberId,
         visibleMemberIds,
         allowedCategoryIds,
       },

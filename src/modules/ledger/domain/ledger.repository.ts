@@ -1,3 +1,4 @@
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
 import type { AccountEntity } from "@/modules/budgeting/domain/account.entity";
 import type {
   CategoryEntity,
@@ -141,6 +142,11 @@ export interface LedgerUnitOfWork {
     householdId: string,
     periodYm: string,
   ): Promise<void>;
+  evaluateBudgetThresholdAlerts?(
+    householdId: string,
+    periodYm: string,
+    categoryId: string,
+  ): Promise<CreatedBudgetAlertDispatch[]>;
   findLoanInstallmentWithLoan(
     householdId: string,
     installmentId: string,

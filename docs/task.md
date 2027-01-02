@@ -175,18 +175,13 @@
 ---
 # PHASE 2: FRONTEND UI (MOBILE-FIRST PWA) & LAUNCH READINESS
 
-> **UI & Visual Reference Standard (STRICT):**
-> 1. **Primary Visual Reference (`designs/`):** Before implementing any screen, inspect `designs/DESIGN.md`, `designs/msfinance_design_system.md`, and the matching screen folder inside `designs/<screen_name>/` (`code.html` for layout/copy/hierarchy + `screen.png` for visual parity).
-> 2. **Fallback for Unexported Screens:** If a screen folder does not yet exist in `designs/`, build it strictly following `designs/DESIGN.md`, `designs/msfinance_design_system.md`, `docs/DESIGN.md`, and the visual patterns established in existing `designs/*/` screens.
-> 3. **NO Raw Copy-Paste:** Do **NOT** paste static HTML or hardcoded dummy data from `designs/*/code.html`. Re-implement cleanly using Next.js App Router, Tailwind CSS, `shadcn/ui`, `lucide-react`, `recharts`, and live `/api/v1/*` endpoints.
-> 4. **Mandatory Technical Standards:** Apply `tabular-nums` to all Rupiah/percentage figures, adapt mobile screens (`390×844` Bottom Navigation Bar + Bottom Sheets) cleanly to Desktop (`>= 768px` Left Sidebar + centered Modals), enforce RBAC `allowed_menus`, and implement all 4 required UI states (Loading Skeleton, Empty, Error, Offline).
+> **UI Standard:** Follow `.agents/rules/rules.md` (Section 6), `designs/DESIGN.md`, `designs/msfinance_design_system.md`, and `docs/DESIGN.md`.
 
 ## Section 7: Mobile-First PWA UI Implementation
 
 ### Task 7.1: App Shell, Auth, Onboarding & Master Data UI
-- [ ] **Design Refs:** `designs/DESIGN.md`, `designs/msfinance_design_system.md`, `designs/selamat_datang/`, `designs/masuk/`, `designs/daftar/` (ignore any Google/Apple OAuth buttons if present in Stitch HTML)
-- [ ] **MVP Auth Scope (STRICT):** Implement email/username + password authentication only (`/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/logout`, `/api/v1/auth/me`). **Do NOT** render or integrate Google OAuth, Apple Sign-In, or social login buttons in MVP (deferred to Post-MVP).
-- [ ] Build mobile-first responsive layout (Bottom Navigation Bar for mobile `< 768px`, Left Sidebar for desktop `>= 768px`) respecting `allowed_menus`
-- [ ] Build Welcome (`selamat_datang`), Login (`masuk`), Register Household (`daftar`), and Guided Onboarding preset selection screens (3 family presets connected to `/api/v1/onboarding/apply-template`)
+- [ ] **Design Refs:** `designs/selamat_datang/`, `designs/masuk/`, `designs/daftar/` (plus matching folders in `designs/` if exported)
+- [ ] Build mobile-first responsive layout (Bottom Navigation Bar for `< 768px`, Left Sidebar for `>= 768px`) respecting `allowed_menus`
+- [ ] Build Welcome (`selamat_datang`), Login (`masuk`), Register Household (`daftar` — email/username + password only, no OAuth), and Guided Onboarding preset selection screens (`/api/v1/onboarding/apply-template`)
 - [ ] Build Authorization/Members settings page (`/settings/authorization`), Accounts/Wallets management page (`/settings/accounts`), and 2-level Categories management page (`/settings/categories`, with Soft Archive toggle)
 - [ ] Add Playwright E2E tests (`test/e2e/`) for registration, login, onboarding preset selection, and responsive navigation on mobile (`390×844`) & desktop (`1440×900`) viewports

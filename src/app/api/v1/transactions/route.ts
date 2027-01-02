@@ -1,3 +1,4 @@
+import { emailSender } from "@/modules/analytics/infrastructure/email-sender.adapter";
 import {
   ListTransactionsUseCase,
 } from "@/modules/ledger/application/query-transactions.usecase";
@@ -11,7 +12,10 @@ import { requireTenantContext } from "@/modules/identity/infrastructure/auth-con
 import { created, errorResponse, ok } from "@/shared/http/response";
 
 const listTransactionsUseCase = new ListTransactionsUseCase(ledgerRepository);
-const recordTransactionUseCase = new RecordTransactionUseCase(ledgerRepository);
+const recordTransactionUseCase = new RecordTransactionUseCase(
+  ledgerRepository,
+  emailSender,
+);
 
 export async function GET(request: Request) {
   try {

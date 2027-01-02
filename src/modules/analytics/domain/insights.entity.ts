@@ -123,7 +123,6 @@ export interface FamilyDashboardDataset {
   budgetExpenses: BudgetExpenseEntry[];
   wealthDataset: NetWorthDataset;
   recentTransactions: RecentTransactionSnapshot[];
-  unreadNotificationsCount: number;
 }
 
 export interface NetWorthSummaryCardEntity {
@@ -217,7 +216,6 @@ export interface FamilyDashboardEntity {
   baseCurrency: string;
   periodYm: string;
   previousPeriodYm: string;
-  unreadNotificationsCount: number;
   netWorth: NetWorthSummaryCardEntity;
   cashFlow: MonthlyCashFlowStripEntity;
   ratiosSummary: {

@@ -222,7 +222,6 @@ function makeBaseDataset(
       loans: [],
     },
     recentTransactions: [],
-    unreadNotificationsCount: 0,
     ...overrides,
   };
 }
@@ -660,7 +659,6 @@ describe("Rule-Based Insights & Family Dashboard Aggregations (unit)", () => {
           ],
         },
         recentTransactions: [recentTx],
-        unreadNotificationsCount: 3,
       }),
       { topInsightsLimit: 2 },
     );
@@ -706,7 +704,6 @@ describe("Rule-Based Insights & Family Dashboard Aggregations (unit)", () => {
     // Top insights capped by topInsightsLimit
     expect(dashboard.topInsights.length).toBeLessThanOrEqual(2);
     expect(dashboard.topInsights[0]?.code).toBe("CATEGORY_OVER_BUDGET");
-    expect(dashboard.unreadNotificationsCount).toBe(3);
     expect(dashboard.recentTransactions).toHaveLength(1);
 
     // Chart 1: Budget vs Actual

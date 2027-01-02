@@ -5,7 +5,6 @@ export interface LoadDashboardDatasetOptions {
   previousPeriodYm: string;
   trendPeriods: readonly string[];
   recentLimit: number;
-  memberId: string;
   visibleMemberIds?: readonly string[];
   allowedCategoryIds?: readonly string[];
 }

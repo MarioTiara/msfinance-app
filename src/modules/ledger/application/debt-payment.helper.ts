@@ -1,3 +1,4 @@
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
 import { isAccountVisibleToMember } from "@/modules/budgeting/domain/account.entity";
 import {
   computeDebtPaymentEffects,
@@ -51,6 +52,7 @@ export interface ExecuteDebtPaymentResult {
   transaction: TransactionDto;
   loan: DebtPaymentLoanSnapshotDto;
   installment: LoanInstallmentDto;
+  budgetAlerts?: CreatedBudgetAlertDispatch[];
 }
 
 /**
@@ -231,8 +233,16 @@ export async function executeDebtPaymentInUow(
   await uow.applyAccountBalanceDeltas(ctx.householdId, deltas);
 
   // Trigger zero-friction Auto-Carryover so MonthlyBudget tracks linked bill category actuals
+  let budgetAlerts: CreatedBudgetAlertDispatch[] = [];
   if (resolvedCategoryId !== null) {
     await uow.ensureMonthlyBudgetForPeriod(ctx.householdId, periodYm);
+    if (uow.evaluateBudgetThresholdAlerts) {
+      budgetAlerts = await uow.evaluateBudgetThresholdAlerts(
+        ctx.householdId,
+        periodYm,
+        resolvedCategoryId,
+      );
+    }
   }
 
   return {
@@ -246,6 +256,7 @@ export async function executeDebtPaymentInUow(
       accountAvailableLimit: updatedCcAvailableLimit,
     },
     installment: toLoanInstallmentDto(paidInstallment),
+    budgetAlerts,
   };
 }
 

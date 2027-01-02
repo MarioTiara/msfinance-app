@@ -221,6 +221,13 @@ export async function postRecurringTransactionInUow(
 
   if (rule.type === "EXPENSE") {
     await uow.ensureMonthlyBudgetForPeriod(rule.householdId, periodYm);
+    if (rule.categoryId !== null && uow.evaluateBudgetThresholdAlerts) {
+      await uow.evaluateBudgetThresholdAlerts(
+        rule.householdId,
+        periodYm,
+        rule.categoryId,
+      );
+    }
   }
 
   return {

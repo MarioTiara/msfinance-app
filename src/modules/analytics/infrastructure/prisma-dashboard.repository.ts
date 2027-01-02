@@ -79,7 +79,6 @@ export class PrismaAnalyticsDashboardRepository
       previousPeriodYm,
       trendPeriods,
       recentLimit,
-      memberId,
       visibleMemberIds,
       allowedCategoryIds,
     } = options;
@@ -119,7 +118,6 @@ export class PrismaAnalyticsDashboardRepository
       budget,
       budgetExpenses,
       wealthDataset,
-      unreadNotificationsCount,
     ] = await Promise.all([
       shouldSkipTransactions
         ? Promise.resolve([])
@@ -177,13 +175,6 @@ export class PrismaAnalyticsDashboardRepository
       physicalAssetRepository.loadNetWorthDataset(householdId, {
         visibleMemberIds,
       }),
-      prisma.notification.count({
-        where: {
-          householdId,
-          memberId,
-          isRead: false,
-        },
-      }),
     ]);
 
     const trendTransactions: TrendTransactionSnapshot[] = trendTxRows.map(
@@ -239,7 +230,6 @@ export class PrismaAnalyticsDashboardRepository
       budgetExpenses,
       wealthDataset,
       recentTransactions,
-      unreadNotificationsCount,
     };
   }
 }

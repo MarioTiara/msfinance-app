@@ -1,3 +1,6 @@
+import { dispatchBudgetAlertEmails } from "@/modules/analytics/application/notification.usecases";
+import type { EmailSender } from "@/modules/analytics/domain/email-sender.port";
+import type { CreatedBudgetAlertDispatch } from "@/modules/analytics/domain/notification.entity";
 import type { LedgerRepository } from "@/modules/ledger/domain/ledger.repository";
 import {
   formatPeriodYm,
@@ -31,7 +34,10 @@ import {
 import { executeDebtPaymentInUow } from "./debt-payment.helper";
 
 export class RecordTransactionUseCase {
-  constructor(private readonly ledgerRepository: LedgerRepository) {}
+  constructor(
+    private readonly ledgerRepository: LedgerRepository,
+    private readonly emailSender?: EmailSender,
+  ) {}
 
   public async execute(
     ctx: TenantContext,
@@ -58,32 +64,40 @@ export class RecordTransactionUseCase {
       const loanInstallmentId = input.loanInstallmentId;
       const accountSourceId = input.accountSourceId;
 
-      return this.ledgerRepository.runInTransaction(async (uow) => {
-        const debtResult = await executeDebtPaymentInUow(uow, ctx, {
-          loanInstallmentId,
-          accountSourceId,
-          amount: input.amount ?? null,
-          date: input.date,
-          categoryId: input.categoryId,
-          memberId: input.memberId,
-          note: input.note,
+      const { response, budgetAlerts } =
+        await this.ledgerRepository.runInTransaction(async (uow) => {
+          const debtResult = await executeDebtPaymentInUow(uow, ctx, {
+            loanInstallmentId,
+            accountSourceId,
+            amount: input.amount ?? null,
+            date: input.date,
+            categoryId: input.categoryId,
+            memberId: input.memberId,
+            note: input.note,
+          });
+
+          return {
+            response: {
+              transaction: debtResult.transaction,
+              companionTransactions: [],
+              createdCategoryId: null,
+              debtPayment: {
+                loan: debtResult.loan,
+                installment: debtResult.installment,
+              },
+            },
+            budgetAlerts: debtResult.budgetAlerts ?? [],
+          };
         });
 
-        return {
-          transaction: debtResult.transaction,
-          companionTransactions: [],
-          createdCategoryId: null,
-          debtPayment: {
-            loan: debtResult.loan,
-            installment: debtResult.installment,
-          },
-        };
-      });
+      await dispatchBudgetAlertEmails(this.emailSender, budgetAlerts);
+      return response;
     }
 
     const coreType = input.type;
 
-    return this.ledgerRepository.runInTransaction(async (uow) => {
+    const { response, budgetAlerts } =
+      await this.ledgerRepository.runInTransaction(async (uow) => {
       // 1. Resolve attributed member
       let targetMemberId = ctx.memberId;
       if (input.memberId !== undefined && input.memberId !== ctx.memberId) {
@@ -349,22 +363,55 @@ export class RecordTransactionUseCase {
         ]);
       }
 
-      // 10. Trigger zero-friction Auto-Carryover when a REGULAR monthly expense hits a new month
-      // Event / Project Budget (RAB) expenses are isolated from regular monthly budgets.
+      // 10. Trigger zero-friction Auto-Carryover & evaluate Over-Budget alerts
+      // when a REGULAR monthly expense hits a month (Event RAB expenses are isolated).
+      const expenseAlertCategoryIds = new Set<string>();
+      if (coreType === "EXPENSE" && resolvedEventLink.eventBudgetId === null) {
+        if (mainTx.categoryId !== null) {
+          expenseAlertCategoryIds.add(mainTx.categoryId);
+        }
+      }
+      for (const comp of companionTransactions) {
+        if (
+          comp.type === "EXPENSE" &&
+          comp.eventBudgetId === null &&
+          comp.categoryId !== null
+        ) {
+          expenseAlertCategoryIds.add(comp.categoryId);
+        }
+      }
+
       const hasRegularExpenseImpact =
         (coreType === "EXPENSE" && resolvedEventLink.eventBudgetId === null) ||
         companionTransactions.some(
           (tx) => tx.type === "EXPENSE" && tx.eventBudgetId === null,
         );
+      const createdAlerts: CreatedBudgetAlertDispatch[] = [];
       if (hasRegularExpenseImpact) {
         await uow.ensureMonthlyBudgetForPeriod(ctx.householdId, periodYm);
+        if (uow.evaluateBudgetThresholdAlerts) {
+          for (const categoryId of expenseAlertCategoryIds) {
+            const alerts = await uow.evaluateBudgetThresholdAlerts(
+              ctx.householdId,
+              periodYm,
+              categoryId,
+            );
+            createdAlerts.push(...alerts);
+          }
+        }
       }
 
       return {
-        transaction: toTransactionDto(mainTx),
-        companionTransactions: companionTransactions.map(toTransactionDto),
-        createdCategoryId,
+        response: {
+          transaction: toTransactionDto(mainTx),
+          companionTransactions: companionTransactions.map(toTransactionDto),
+          createdCategoryId,
+        },
+        budgetAlerts: createdAlerts,
       };
     });
+
+    await dispatchBudgetAlertEmails(this.emailSender, budgetAlerts);
+    return response;
   }
 }
